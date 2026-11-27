@@ -7,7 +7,7 @@
 <meta name="description" content="밤의 촉감 바 mori에 들어가 병을 고르고, 기계에 올리고, 병을 열어 손끝으로 만져 보는 3D 체험.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Serif+KR:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400&family=Hahmlet:wght@300..700&family=IBM+Plex+Sans+KR:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <!-- 주소에 촉감(?k=)이 있으면 가게 첫 화면을 건너뜀: 불러오는 동안 어둡게 덮어 두었다가 준비되면 걷힘(촉감 사이를 넘어갈 때 첫 화면이 번쩍 보이지 않게) -->
 <style>html.k body::after{content:"";position:fixed;inset:0;z-index:99;background:#08070a;transition:opacity .4s}html.k.in body::after{opacity:0;pointer-events:none}</style>
@@ -33,24 +33,27 @@
 <main>
   <section id="hero">
     <div class="hero-copy">
-      <p class="kicker">The Tactile Archive</p>
       <h1 class="logo">mori</h1>
+      <p class="kicker">THE TACTILE ARCHIVE</p>
       <p class="lead">도시의 밤, 병에 담긴 촉감을<br>손끝으로 꺼내 보는 촉감 바</p>
-      <button id="enter" type="button">가게에 들어가기</button>
     </div>
+    <button id="enter" class="cta" type="button">가게에 들어가기</button>
   </section>
 
   <section id="store" hidden>
-    <div class="tour">
-      <p class="kicker">mori에 들어가 보기</p>
-      <ol id="steps"></ol>
+    <p id="stage"><i id="stepno"></i><span id="steptitle"></span></p>
+    <ol id="steps"></ol>
+    <div id="choices"></div>
+    <p id="senseL" class="split" hidden></p><p id="senseR" class="split" hidden></p>
+    <button id="tprev" class="side" type="button"><i></i><span></span></button>
+    <button id="tnext" class="side" type="button"><i></i><span></span></button>
+    <div class="foot">
+      <div id="readout" hidden><small></small><b></b><p></p></div>
+      <a id="open" class="cta" href="./?k=cloud" hidden>이 병의 풍경 펼치기</a>
       <p id="cap"></p>
-      <div id="choices"></div>
-      <a id="open" href="./?k=cloud" hidden>이 병을 열어 쏟아 보기</a>
-      <div class="tnav"><button id="tprev" type="button">이전</button><button id="tnext" type="button">다음</button></div>
+      <p id="hint" hidden></p>
     </div>
-    <div id="readout" hidden><small></small><b></b><p></p></div>
-    <p id="hint" hidden></p>
+    <p id="count"></p>
   </section>
 </main>
 

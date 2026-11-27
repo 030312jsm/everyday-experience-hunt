@@ -674,8 +674,18 @@ const BUILD = [
     return [column(R_IN, 0.004, 0.118, side, ripple), surface(R_IN, 0.122, ripple, top), rim(R_IN - 0.0015, 0.1225, 0.0012, edge)];
   },
 ];
-// 눈높이 칸에 나란히 놓음 (열 8~12, 아래에서 넷째 줄)
+// 고를 다섯 병은 선반 눈높이 칸에 두고, 볼 때는 한 병씩 선반 앞 둥근 받침에 올려 크게 보여 줌(OTTO Vase U처럼 물건 하나가 주인공, 2026-11-27).
+// 받침 위에는 부드러운 빛 하나만(딱딱한 빛줄기 원뿔은 뺌)
 const PICK_ROW = 3;
+const DISP = new THREE.Vector3(0.2, 0, -4.3), PL_H = 0.96;
+const SPOT = new THREE.Vector3(DISP.x, PL_H, DISP.z);
+{
+  const stone = new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: 0.42, metalness: 0.05, envMapIntensity: 0.7 });
+  keep(mesh(new THREE.CylinderGeometry(0.15, 0.16, PL_H, 64), stone, DISP.x, PL_H / 2, DISP.z));
+  const sp = new THREE.SpotLight(0xfff3e4, 7, 3.2, 0.26, 1, 2);
+  sp.position.set(DISP.x - 0.25, ROOM.h - 0.4, DISP.z + 0.9); sp.target.position.copy(SPOT);
+  scene.add(sp, sp.target);
+}
 const jars = [null];
 for (let k = 1; k <= 5; k++) {
   const K = KINDS[k];
@@ -705,12 +715,6 @@ function hideCell(i) {
   [glassI, fillI, fill2I, corkI, twineI, tagI, shadI].forEach((m) => { m.setMatrixAt(i, ZERO); m.instanceMatrix.needsUpdate = true; });
 }
 let kind = 1;
-// 고를 수 있는 다섯 칸 앞에 빛 띠를 둠
-{
-  const y = SH.y0 + PICK_ROW * SH.rh + 0.004;
-  const x = (jars[1].home.x + jars[5].home.x) / 2;
-  keep(mesh(new THREE.BoxGeometry(5 * SH.cw - 0.03, 0.008, 0.012), M.glow, x, y, SH.z + SH.d / 2 + 0.004, false));
-}
 
 // ---------- Astra가 Blender로 만든 모델(model/ASTRA_BRIEF.md)로 가게·병·내용물을 바꿔 끼움 ----------
 // 빛, 간판 글씨, 포스터, 선반 뒤 불빛, 홈 표면, 꼬리표는 위의 코드 것을 그대로 씀. 구름 내용물은 코드 덩이가 더 나아서 유지
@@ -830,12 +834,11 @@ scene.add(scan);
 const W0 = wells[0];
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const dockTop = () => W0.dock.clone().setY(TOP + 0.036);
-const pickMid = jars[3].home;
 const POSE = {
   hero: { p: V(0.6, 1.5, 10.5), t: V(-1.0, 1.75, 3.6) },
   front: { p: V(2.0, 1.5, 9.3), t: V(0.55, 1.55, 3.6) },   // 문과 간판, 창 한쪽이 함께 보이는 거리(문짝만 꽉 차면 밋밋함)
   hall: { p: V(1.1, 1.72, 2.9), t: V(-0.8, 1.05, -1.6) },
-  shelf: { p: V(pickMid.x - 0.35, 1.7, ROOM.z0 + 2.7), t: V(pickMid.x - 0.35, pickMid.y + 0.05, ROOM.z0) },
+  shelf: { p: V(DISP.x, PL_H + 0.17, DISP.z + 0.64), t: V(DISP.x, PL_H + 0.1, DISP.z) },   // 받침 위 병 하나가 화면 가운데에 크게
   seat: { p: V(W0.c.x + 0.1, 1.8, W0.c.z + 1.2), t: V(W0.c.x - 0.02, TOP - 0.05, W0.c.z + 0.1) },
   // 넓은 화면에서는 왼쪽 안내판을 피해 홈을 오른쪽으로 비켜 놓음
   get touch() { const k = camera.aspect > 1 ? 1 : 0; return { p: V(W0.c.x - 0.1 * k, 1.58, W0.c.z + 0.6), t: V(W0.c.x - 0.17 * k, TOP - 0.1, W0.c.z) }; },
@@ -890,6 +893,7 @@ function recognize() {
 function settle(n) {
   setDoor(n >= 1 ? 1 : 0);
   for (let k = 1; k <= 5; k++) { jars[k].g.position.copy(jars[k].home); jars[k].light.intensity = 0; }
+  if (n === 2) jars[kind].g.position.copy(SPOT);
   if (n >= 3) jars[kind].g.position.copy(dockTop());
   W0.mat.uniforms.uKind.value = kind;
   W0.mat.uniforms.uFill.value = n >= 4 ? 1 : 0;
@@ -911,8 +915,10 @@ export const STEPS = [
 let step = -1, active = false, mode = 'hero';
 let touchOn = false, pickOn = false, busy = false;
 
+let seq = 0;   // 단계가 바뀌면 이전 단계에서 기다리던 다음 움직임은 버림(빨리 넘기면 문 여는 카메라가 병 고르기 카메라를 덮어쓰던 문제)
 async function enter(n, dir) {
   stopTweens();
+  const my = ++seq, live = () => my === seq;
   const from = step;
   step = n;
   busy = false;
@@ -923,15 +929,15 @@ async function enter(n, dir) {
   const fwd = dir > 0 && n === from + 1;
   const P = [POSE.front, POSE.hall, POSE.shelf, POSE.seat, POSE.seat, POSE.touch, POSE.swap][n];
   if (!fwd) { settle(n); return camTo(P, 1.4); }
-  if (n === 1) { camTo(POSE.front, 0.8); await tween(1.2, setDoor); return camTo(POSE.hall, 2.2); }
+  if (n === 1) { camTo(POSE.front, 0.8); await tween(1.2, setDoor); return live() && camTo(POSE.hall, 2.2); }
+  if (n === 2) { camTo(POSE.shelf, 1.8); return fly(jars[kind].g, SPOT, 1.4, 0.15); }
   if (n === 3) {
     const J = jars[kind];
     J.light.intensity = 0.5;
-    await fly(J.g, J.home.clone().add(V(0, 0.05, 0.4)), 0.8, 0.02);
     camTo(POSE.seat, 2.4);
     return fly(J.g, dockTop(), 2.2, 0.5);
   }
-  if (n === 4) { await recognize(); return wellFill(1, 2.4); }
+  if (n === 4) { await recognize(); return live() && wellFill(1, 2.4); }
   return camTo(P, 1.6);
 }
 
@@ -948,6 +954,16 @@ export function pick(k) {
   if (step !== 2) return;
   kind = k;
   go(3);
+}
+// 받침 위 병을 다른 병으로 바꿔 보기 (2단계): 보던 병은 선반 칸으로, 새 병은 받침으로
+export async function preview(k) {
+  if (step !== 2 || busy || k === kind) return;
+  busy = true;
+  const old = jars[kind];
+  kind = k; onStep(step, 'preview');
+  fly(old.g, old.home, 0.7, 0.08);
+  await fly(jars[k].g, SPOT, 0.8, 0.1);
+  busy = false;
 }
 // 다른 병으로 바꾸기 (6단계)
 export async function swap(k) {
@@ -1000,7 +1016,7 @@ function hoverAt(e) {
   onHover(k, e.clientX, e.clientY);
 }
 canvas.addEventListener('pointerdown', (e) => {
-  if (pickOn) { hoverAt(e); if (hoverKind) pick(hoverKind); return; }
+  if (pickOn) { hoverAt(e); if (hoverKind === kind) pick(kind); else if (hoverKind) preview(hoverKind); return; }
   if (touchOn && !busy && handAt(e)) { hand.on = true; canvas.setPointerCapture(e.pointerId); onStep(step, 'press'); }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -1056,9 +1072,9 @@ function update(dt) {
   }
   // 고르는 중에는 손을 댄 병이 살짝 앞으로 나옴
   for (let k = 1; k <= 5; k++) {
-    const J = jars[k], want = pickOn && hoverKind === k ? 1 : 0;
+    const J = jars[k], want = pickOn && hoverKind === k && k !== kind ? 1 : 0;
     const d = (want - J.lift) * Math.min(1, dt * 8);
-    if (Math.abs(d) > 1e-5 && step === 2) { J.lift += d; J.g.position.z = J.home.z + J.lift * 0.08; J.light.intensity = J.lift * 0.5; }
+    if (Math.abs(d) > 1e-5 && step === 2 && k !== kind) { J.lift += d; J.g.position.z = J.home.z + J.lift * 0.08; J.light.intensity = J.lift * 0.5; }
   }
   hand.amt += ((hand.on ? 1 : 0) - hand.amt) * Math.min(1, dt * (hand.on ? 7 : 1.6));
   W0.mat.uniforms.uHand.value.copy(hand.p);

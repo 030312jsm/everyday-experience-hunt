@@ -11,7 +11,7 @@ const TOUCH = Object.fromEntries(Object.entries(NAME).map(([k, n]) => [k, `./?k=
 
 S.STEPS.forEach((s, i) => {
   const li = document.createElement('li'), b = document.createElement('button');
-  b.type = 'button'; b.innerHTML = `<i>${i + 1}</i>${s.t}`; b.onclick = () => S.go(i);
+  b.type = 'button'; b.innerHTML = `<i>${String(i + 1).padStart(2, "0")}</i>${s.t}`; b.onclick = () => S.go(i);
   li.appendChild(b); stepsEl.appendChild(li);
 });
 
@@ -26,8 +26,8 @@ function jarButtons(fn) {
   choices.innerHTML = '';
   for (let k = 1; k <= 5; k++) {
     const b = document.createElement('button');
-    b.type = 'button'; b.textContent = S.KINDS[k].name;
-    b.classList.toggle('on', S.getStep() === 6 && k === S.getKind());
+    b.type = 'button'; b.innerHTML = `<i>${pad(k)}</i>${S.KINDS[k].name}`;
+    b.classList.toggle('on', (S.getStep() === 2 || S.getStep() === 6) && k === S.getKind());
     b.onclick = () => fn(k);
     choices.appendChild(b);
   }
@@ -42,18 +42,35 @@ function render(n, ev) {
   if (ev === 'scan') { show('병을 읽는 중', S.getKind(), false); open.hidden = true; if (n === 6) jarButtons(S.swap); else choices.innerHTML = ''; return; }
   if (ev === 'known') { show('인식됨', S.getKind(), true); if (n === 6) jarButtons(S.swap); openLink(n); return; }
   if (ev === 'press') { hint.hidden = true; return; }
+  if (ev === 'preview') { jarButtons(S.preview); showPick(true); return; }
   [...stepsEl.children].forEach((li, i) => li.classList.toggle('on', i === n));
   cap.textContent = S.STEPS[n].d;
   choices.innerHTML = '';
-  if (n === 2) jarButtons(S.pick);
+  if (n === 2) jarButtons(S.preview);
+  showPick(n === 2);
   if (n === 6) jarButtons(S.swap);
-  if (n >= 4) show('인식됨', S.getKind(), true); else readout.hidden = true;
+  if (n >= 4) show('인식됨', S.getKind(), true); else if (n !== 2) readout.hidden = true;
   openLink(n);
   hint.hidden = !(n === 5 || n === 6);
   hint.textContent = n === 5 ? '홈을 누른 채 움직여 보기' : '병을 바꾼 뒤 다시 만져 보기';
-  prev.disabled = n === 0;
-  next.textContent = n === LAST ? '처음으로' : n === 2 ? '이 병으로' : '다음';
+  $('#stepno').textContent = pad(n + 1); $('#steptitle').textContent = S.STEPS[n].t; $('#count').textContent = `${pad(n + 1)} / ${pad(LAST + 1)}`;
+  store.classList.toggle('stage', n === 2);                                         // 병을 고를 때는 진열대만 밝게
+  side(prev, n > 0 && pad(n), n > 0 && S.STEPS[n - 1].t);                          // 왼쪽 가운데: 지난 단계
+  side(next, n === LAST ? '01' : pad(n + 2), n === LAST ? '처음으로' : n === 2 ? '이 병으로' : S.STEPS[n + 1].t);   // 오른쪽 가운데: 다음 단계
 }
+const pad = (n) => String(n).padStart(2, '0');
+// 받침 위 병의 감각 문구를 병 양옆으로 나눠 둠(Odyssee 참고): 가운데에서 가장 가까운 띄어쓰기에서 자름
+function showPick(on) {
+  const L = $('#senseL'), R = $('#senseR');
+  L.hidden = R.hidden = !on;
+  if (!on) return;
+  const K = S.KINDS[S.getKind()], w = K.sense.split(' ');
+  let cut = 1, best = 1e9;
+  for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - K.sense.length / 2); if (d < best) { best = d; cut = i; } }
+  L.textContent = w.slice(0, cut).join(' '); R.textContent = w.slice(cut).join(' ');
+  show(`No. ${K.no}`, S.getKind(), false);
+}
+function side(b, no, label) { b.disabled = !label; b.querySelector('i').textContent = no || ''; b.querySelector('span').textContent = label || ''; }
 function hover(k, x, y) {
   if (!k) { tip.hidden = true; return; }
   tip.hidden = false; tip.textContent = S.KINDS[k].name;
@@ -76,7 +93,7 @@ async function startTouch(k, smooth) {
     + '<a href="./?k=cloud" data-k="cloud">No. 13 구름</a><a href="./?k=wave" data-k="wave">No. 07 파도</a><a href="./?k=moss" data-k="moss">No. 03 이끼</a>'
     + '</nav><button id="mute" type="button" aria-pressed="false">소리 끄기</button></header>';
   document.querySelector('main').innerHTML = '<div id="copy"><p class="kicker"></p><h1></h1><p id="sense"></p></div>'
-    + '<p id="hint" role="status">코르크를 위로 끌어 올리세요</p><button id="uncork" type="button" class="sr">코르크를 뽑아 병 열기</button><button id="again" type="button" hidden>병에 다시 담기</button>';
+    + '<p id="hint" role="status">기계가 병을 읽고 있어요</p><button id="uncork" type="button" class="sr">이 병의 풍경 펼치기</button><button id="again" type="button" hidden>가게로 돌아가기</button>';
   tip.remove();
   document.querySelector('#gl').insertAdjacentHTML('afterend', '<svg id="drop" width="40" height="40" viewBox="-20 -20 40 40" aria-hidden="true"><path class="halo" d="M0-11C4-5 7-1 7 3A7 7 0 0 1-7 3C-7-1-4-5 0-11Z"/><path class="b" d="M0-11C4-5 7-1 7 3A7 7 0 0 1-7 3C-7-1-4-5 0-11Z"/></svg>');
   document.body.className = 'sealed';

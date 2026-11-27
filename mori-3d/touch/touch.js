@@ -1,6 +1,6 @@
 // mori · 병을 열어 만져 보기 (three.js)
 // 가게 3D 장면(store.js)을 그대로 불러와 그 위에 덧붙임:
-// 받침 위 구름 병의 코르크를 끌어 열면 구름이 쏟아지고, 안개가 걷히면 가게가 구름 바다 위 밤하늘로 바뀜.
+// 기계 받침에 놓인 병을 기계가 읽으면, 병 자리부터 가게가 녹아 그 병의 풍경(구름·파도·이끼)으로 바뀜. 병 이름을 눌러 바꾸면 새 병이 받침에 내려앉고 다시 바뀜.
 // 구름 바다는 마우스가 지나간 자리가 파였다가 천천히 다시 차오름(자국 버퍼에 남김).
 import * as THREE from 'three';
 import * as S from '../store.js';
@@ -1104,32 +1104,12 @@ async function open() {
   state = 'opening'; audio(); dragY = null; pull = 0;
   body.classList.remove('grab', 'grabbing'); body.classList.replace('sealed', 'open');
   hint.style.opacity = 0; J.g.rotation.z = 0;
-  // 1) 코르크가 튀어 오름
-  const c = cork.position.clone();
-  tween(0.9 * Q, (k) => { cork.position.set(c.x + 0.1 * k, c.y + 0.5 * k, c.z + 0.06 * k); cork.rotation.set(0.9 * k, 0, 1.6 * k); }, out3).then(() => { cork.visible = false; });
-  J.light.intensity = 0;
-  await wait(0.25);
-  // 2) 병이 들리며 오른쪽으로 기울어 입구가 바닥을 향함(병 가운데를 축으로 돎). 속 내용물은 content가 중력대로 움직임
-  const g0 = J.g.position.clone(), H = 0.1;
-  const tilt = (a, dx, dy) => { J.g.rotation.z = a; J.g.position.set(g0.x + dx + Math.sin(a) * H, g0.y + H + dy - Math.cos(a) * H, g0.z); };
-  sea.visible = true; seaU.uR.value = 0; spill.landed = 0; spill.flow = 0; spill.on = true; content.start();
-  camTo({ p: V(jp.x + 0.08, jp.y + 0.36, jp.z + 1.15), t: V(jp.x + 0.2, jp.y + 0.24, jp.z) }, 1.8 * Q);   // 병 속과 줄기가 한눈에 들어오게
-  const ss = (k) => k * k * (3 - 2 * k);
-  await tween(1.3 * Q, (k) => tilt(-2.05 * ss(Math.max(0, (k - 0.15) / 0.85)), 0.06 * ss(k), 0.28 * ss(Math.min(1, k / 0.6))), (k) => k);   // 먼저 들고, 이어서 기울임
-  if (!QUIET) sfx(WAVE ? 'sandpour' : 'waterpour', { gain: WAVE ? 0.8 : 0.6, pan: panAt(J.g.position), fade: [3, 0.7] });   // 쏟아지는 소리
-  // 3) 다 빠질 때까지 점점 더 거꾸로 세우며 털듯이 흔듦. 떨어진 자리에 내용물이 쌓이고 고임
-  await tween(3.4 * Q, (k) => {
-    tilt(-2.05 - 0.5 * ss(k) - 0.1 * Math.sin(k * Math.PI * 6) * (1 - k), 0.06, 0.28);
-    if (spill.landed) {
-      seaU.uSrc.value.copy(spill.land); seaU.uR.value = Math.max(seaU.uR.value, 0.8 * (1 - content.left));
-      const amt = Math.pow(1 - content.left, 0.7);                                    // 쏟은 만큼 더미가 쌓이고 넓어짐
-      seaU.uPile.value = (WAVE ? 0.05 : MOSS ? 0.035 : 0.06) * amt; seaU.uPileR.value = 0.04 + 0.08 * amt;
-    }
-  }, (k) => k);
-  spill.on = false;
-  if (!spill.landed) seaU.uSrc.value.set(g0.x + 0.25, g0.z);
-  await wait(0.25);                                                                     // 줄기의 꼬리가 떨어져 내림
-  // 4) 쏴악: 고인 자리에서 바닥이 번지고, 그 뒤를 따라 가게가 쏟은 자리부터 빛나는 경계와 함께 녹아 사라지며 밤하늘이 드러남
+  // 병을 열어 쏟지 않음(사용자 요청 2026-11-27): 기계 받침에 놓인 병을 기계가 읽으면, 병 속 빛이 부풀고 그 자리부터 주변이 그 병의 풍경으로 바뀜
+  // 1) 받침이 병을 읽음: 병 속 빛이 천천히 부풂
+  const ss = (k) => k * k * (3 - 2 * k), g0 = J.g.position.clone();
+  sea.visible = true; seaU.uR.value = 0; seaU.uPile.value = 0; seaU.uSrc.value.set(g0.x, g0.z);
+  await tween(1.2 * Q, (k) => { J.light.intensity = 0.65 + 2.4 * ss(k); }, (k) => k);
+  // 2) 쏴악: 병 자리에서 바닥이 번지고, 그 뒤를 따라 가게가 빛나는 경계와 함께 녹아 사라지며 밤하늘이 드러남
   sfx('swell', { gain: 0.2 }); window.moriBgm?.level(0, 0.8); if (MOSS) sfx('press_moss', { gain: 0.3, pan: panAt(J.g.position) });   // 낮게 부푸는 들바람 3초(예전 영화식 돌진음은 갑자기 크게 울려서 바꿈). 브금은 풍경이 열리는 동안 2~3초에 걸쳐 꺼지고, 병에 다시 담으면 돌아옴
   sky.visible = true; mine.forEach((l) => { l.visible = true; }); if (vol) vol.over.visible = true; if (envNight) scene.environment = envNight; X.setAO(false);   // 녹기 시작할 때부터 밤하늘이 비침, 그늘 패스는 끔(녹는 가게·바닥 셰이더와 맞지 않음)
   disU.uDisC.value.set(seaU.uSrc.value.x, SEA_Y, seaU.uSrc.value.y);
@@ -1142,13 +1122,7 @@ async function open() {
     seaU.uR.value = Math.max(r0 + 9 * out3(Math.min(1, k / 0.55)), r + 1);            // 바닥이 늘 녹는 경계보다 앞서 번짐
     seaU.uSky.value = Math.max(0.001, Math.min(1, k * 1.4));                           // 바닥 빛도 가게 불빛에서 달빛으로
   }, (k) => k);
-  const p1 = J.g.position.clone(), a1 = J.g.rotation.z, rest = V(g0.x - 0.07, SEA_Y + 0.075, g0.z + 0.02);
-  tween(0.8 * Q, (k) => {                                                                 // 빈 병이 툭 내려앉으며 옆으로 누움(살짝 튕김)
-    const f = Math.min(1, (k / 0.45) ** 2), u = Math.max(0, (k - 0.45) / 0.55);
-    J.g.rotation.z = THREE.MathUtils.lerp(a1, -Math.PI / 2, out3(Math.min(1, k / 0.6)));
-    J.g.position.set(THREE.MathUtils.lerp(p1.x, rest.x, k), THREE.MathUtils.lerp(p1.y, rest.y, f) + 0.015 * Math.sin(u * Math.PI) * (1 - u), THREE.MathUtils.lerp(p1.z, rest.z, k));
-  });
-  wait(0.36).then(() => tween(1.4 * Q, (k) => fadeJar(1 - k)));                             // 빈 병이 바닥에 닿으면 소리 없이 옅어지며 사라짐
+  tween(1.8 * Q, (k) => { fadeJar(1 - k); fadeLumps(1 - k); J.light.intensity = 3.05 * (1 - k); });   // 병은 풍경으로 풀려나듯 빛과 함께 옅어지며 사라짐
   camTo({ p: V(jp.x + 0.1, jp.y + 0.8, jp.z + 2.4), t: V(jp.x + 0.3, jp.y + 0.3, jp.z - 0.8) }, 2.4 * Q);   // 크게 물러나 가게가 사라지는 걸 보여 줌
   await wait(2.8);
   world(true); seaU.uR.value = 80;
@@ -1174,8 +1148,20 @@ async function reseal() {
   setCam(P_JAR());
   body.classList.replace('open', 'sealed'); body.classList.remove('veil', 'sky');
   await tween(1.0 * Q, (k) => { veilU.uVeil.value = 1 - k; });
-  state = 'sealed'; hint.textContent = '코르크를 위로 끌어 올리세요'; hint.style.opacity = 1; window.moriBgm?.level(1, 1.5);
+  state = 'sealed'; hint.textContent = '병을 누르면 다시 펼쳐져요. 위에서 다른 병으로 바꿀 수도 있어요'; hint.style.opacity = 1; window.moriBgm?.level(1, 1.5);
 }
+// 병이 받침에 놓이면 기계가 읽고 곧바로 주변이 바뀜. 위의 병 이름으로 바꿔 들어온 경우엔 새 병이 받침에 내려앉는 것부터 보여 줌
+(async () => {
+  if (!window.__moriSmooth) {
+    const g1 = J.g.position.clone(), from = V(g1.x + 0.28, g1.y + 0.2, g1.z + 0.12);
+    J.g.position.copy(from);
+    await wait(0.5);
+    await tween(0.9 * Q, (k) => { J.g.position.lerpVectors(from, g1, out3(k)); }, (k) => k);
+  }
+  hint.textContent = '기계가 병을 읽고 있어요';
+  await wait(window.__moriSmooth ? 1.6 : 0.4);
+  open();
+})();
 again.onclick = reseal;
 $('#uncork').onclick = open;
 
@@ -1240,7 +1226,8 @@ function seaAt(e) {
   return onFloor || takeHit(ray.ray.intersectPlane(plane, hit));                                    // 아직 답이 없으면 평평한 판으로 먼저 판정
 }
 canvas.addEventListener('pointerdown', (e) => {
-  if (state === 'sealed' && nearCork(e)) { audio(); dragY = e.clientY; canvas.setPointerCapture(e.pointerId); body.classList.add('grabbing'); return; }
+  audio();                                                                             // 병을 바꿔 새로 불린 화면에서도 첫 손길에 효과음이 켜짐
+  if (state === 'sealed' && nearCork(e)) { open(); return; }                           // 다시 담은 뒤 병을 누르면 다시 펼쳐짐
   if (state === 'open' && seaAt(e)) { pressed = true; canvas.setPointerCapture(e.pointerId); if (!QUIET) sfx(WAVE ? 'sandscratch' : 'press_moss', { gain: WAVE ? 0.4 : 0.42, at: WAVE ? Math.random() * 10 : 0, dur: WAVE ? 0.3 : undefined, pan: panAt(hit) }); }
 });
 canvas.addEventListener('pointermove', (e) => {

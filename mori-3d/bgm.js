@@ -6,7 +6,7 @@
   window.moriBgm = up || {
     ac: null, g: null, k: 1, muted: false,
     start() {
-      if (this.ac) { this.level(1); return this.ac.resume(); }
+      if (this.ac) return this.ac.resume();   // 이미 틀었으면 크기는 건드리지 않음(촉감 화면은 손이 닿을 때마다 이걸 불러서, 여기서 크기를 올리면 꺼 둔 브금이 되살아남)
       this.ac = new (window.AudioContext || window.webkitAudioContext)();
       this.g = this.ac.createGain(); this.g.gain.value = 0; this.g.connect(this.ac.destination);
       fetch('touch/sound/bgm_b.mp3').then((r) => r.arrayBuffer()).then((a) => this.ac.decodeAudioData(a)).then((b) => {
