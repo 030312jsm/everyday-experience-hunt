@@ -17,11 +17,13 @@ const out3 = (k) => 1 - Math.pow(1 - k, 3);
 // ── 가게 장면을 "구름 병이 받침에 놓인 상태"로 맞춤 ─────────────────────
 // 주소 끝에 ?k=wave 를 붙이면 No. 07 "어느 7월의 밤, 파도가 다녀간 자리"(밤 바닷가 모래와 파도), 없으면 No. 13 구름
 // ?k=moss 는 No. 03 "비가 그친 뒤의 이끼 계단"(이끼 낀 돌계단)
-const KQ = new URLSearchParams(location.search).get('k'), WAVE = KQ === 'wave', MOSS = KQ === 'moss';
-const KIND = WAVE ? 1 : MOSS ? 4 : 3, J = jars[KIND], KD = S.KINDS[KIND];
+// ?k=blanket 는 No. 09 "네가 잠든 쪽의 이불"(끝없이 펼쳐진 이불), ?k=pool 은 No. 14 "달의 그늘에 고인 물결"(달빛 아래 고인 물)
+const KQ = new URLSearchParams(location.search).get('k'), WAVE = KQ === 'wave', MOSS = KQ === 'moss', BLANKET = KQ === 'blanket', POOL = KQ === 'pool';
+const KIND = WAVE ? 1 : MOSS ? 4 : BLANKET ? 2 : POOL ? 5 : 3, J = jars[KIND], KD = S.KINDS[KIND];
+const KNAME = { 1: 'wave', 2: 'blanket', 3: 'cloud', 4: 'moss', 5: 'pool' }[KIND];
 document.title = `mori · ${KD.name}`;
 $('.kicker').textContent = `No. ${KD.no} · mori에서 처음 만나는 촉감`; $('h1').textContent = KD.name; $('#sense').textContent = KD.sense;
-document.querySelectorAll('#kinds a').forEach((a) => { if (a.dataset.k === (WAVE ? 'wave' : MOSS ? 'moss' : 'cloud')) a.setAttribute('aria-current', 'page'); });
+document.querySelectorAll('#kinds a').forEach((a) => { if (a.dataset.k === KNAME) a.setAttribute('aria-current', 'page'); });
 S.setActive(true); S.setMode('tour'); S.place(KIND);
 X.setDock(1); J.light.intensity = 0.65; X.sway = 0.05;
 const jp = X.dockTop();                                // 병이 놓인 자리
@@ -34,7 +36,7 @@ if (window.__moriSmooth) camTo(P_JAR(), 1.6); else setCam(P_JAR());   // 둘러�
 const shop = scene.children.filter((o) => o !== J.g);  // 하늘로 바뀔 때 숨길 것들(가게 전체와 조명)
 
 // ── 자국 버퍼: 구름 바다 위 6m 정사각형, 손이 지나간 깊이를 0~1로 저장 ──
-const SEA_Y = TOP + 0.03, TR = WAVE || MOSS ? 5 : 6, TN = WAVE ? 1536 : MOSS ? 1024 : 768;   // 모래는 손가락 굵기 홈이 보이게 더 촘촘히(한 칸 약 3mm), 이끼는 약 5mm
+const SEA_Y = TOP + 0.03, TR = WAVE || MOSS || BLANKET ? 5 : 6, TN = WAVE ? 1536 : MOSS ? 1024 : 768;   // 모래는 손가락 굵기 홈이 보이게 더 촘촘히(한 칸 약 3mm), 이끼는 약 5mm
 // 파도: 8.5초마다 한 번 밀려왔다 빠짐. 모래 셰이더와 자국 버퍼가 같은 식을 씀
 const WAVE_FN = /* glsl */`
   uniform float uZ0;
@@ -86,6 +88,29 @@ tScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMateria
       vec2 b=mix(c.ba,n.ba,min(.1*uK,.4))*uVDecay;                      // 누운 결은 천천히 다시 일어남
       b=mix(b,uVel,w*.5);
       gl_FragColor=vec4(d,v,b);return;}` : ''}
+      ${POOL ? `{
+      // 고인 물: R 지금 물높이, G 한 걸음 전 물높이(파동 방정식). 손이 누르는 동안은 그 자리가 눌린 채, 떼면 둥근 물결이 낮게 번짐
+      float px=1./${TN}.;
+      vec4 c=texture2D(uPrev,vUv);
+      float n=texture2D(uPrev,vUv+vec2(px,0.)).r+texture2D(uPrev,vUv-vec2(px,0.)).r+texture2D(uPrev,vUv+vec2(0.,px)).r+texture2D(uPrev,vUv-vec2(0.,px)).r;
+      float h=(n*.5-c.g)*.994;
+      float w=exp(-pow(seg(vUv,uA,uB)/uRad,2.));
+      h=mix(h,min(h,-uStr*w),min(1.,.5*uK));
+      float e=min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y));h*=mix(.9,1.,smoothstep(0.,.08,e));   // 가장자리에서 되튀지 않게 잦아듦
+      gl_FragColor=vec4(h*uDecay,c.r*uDecay,0.,1.);return;}` : ''}
+      ${BLANKET ? `{
+      // 이불: R 눌린 깊이(천천히 가라앉고 천천히 부풀어 오름), G 그 빠르기, B 손이 머문 온기(아주 천천히 식으며 번짐), A R을 넓게 흐린 것(눌린 둘레로 밀려 부푼 천)
+      float px=1./${TN}.;
+      vec4 c=texture2D(uPrev,vUv)*uDecay;
+      vec4 n=(texture2D(uPrev,vUv+vec2(px,0.))+texture2D(uPrev,vUv-vec2(px,0.))+texture2D(uPrev,vUv+vec2(0.,px))+texture2D(uPrev,vUv-vec2(0.,px)))*.25*uDecay;
+      float dt=uK/60.,d=mix(c.r,n.r,min(.12*uK,.4)),v=c.g;
+      v+=(-6.*d-5.*v)*dt;d+=v*dt;                                         // 무겁게: 넘치지 않고 천천히 되돌아옴
+      float w=exp(-pow(seg(vUv,uA,uB)/uRad,2.)),hold=uStr*w;
+      if(hold>d){d=mix(d,hold,min(1.,.06*uK));v=0.;}                     // 누르면 손바닥 아래로 천천히 덮이듯 가라앉음
+      float warm=mix(c.b,n.b,min(.05*uK,.3))*exp(-dt/22.);               // 온기는 20초쯤에 걸쳐 식음
+      warm=min(1.,warm+w*(.3+.7*uStr)*dt*3.5*step(.01,uStr));
+      float a=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)a+=texture2D(uPrev,vUv+vec2(float(i),float(j))*px*3.).r;
+      gl_FragColor=vec4(d,v,warm,a/25.*uDecay);return;}` : ''}
       float px=2./${TN}.;
       vec4 c=texture2D(uPrev,vUv);
       vec4 n=(texture2D(uPrev,vUv+vec2(px,0.))+texture2D(uPrev,vUv-vec2(px,0.))+texture2D(uPrev,vUv+vec2(0.,px))+texture2D(uPrev,vUv-vec2(0.,px)))*.25;
@@ -203,7 +228,7 @@ const sea = new THREE.Mesh(seaGeo, new THREE.ShaderMaterial({
       gl_FragColor=vec4(mix(shopc,sky,uSky)+frontGlow(sf),1.);
     }`,
 }));
-sea.frustumCulled = false; sea.visible = false;
+sea.frustumCulled = false; sea.visible = false; sea.userData.noFocus = true; X.focusY = SEA_Y;   // 초점(store.js): 바닥 모양은 셰이더가 만들므로 격자 대신 바닥 높이의 판으로 잼
 scene.add(sea);
 
 // ── No. 07 밤 바닷가: 같은 격자를 모래와 파도로 칠함 ─────────────────────
@@ -402,6 +427,116 @@ if (MOSS) sea.material = new THREE.ShaderMaterial({
       col+=vec3(1.,.6,.3)*exp(-dj*dj/.04)*.035;                                // 병 아래의 아주 약한 온기
       col=mix(col,vec3(.03,.038,.055),1.-exp(-vDist*.075));                    // 먼 곳은 비 갠 밤안개에 묻힘(예전엔 8m만 가도 파랗게 덮여 계단이 납작해 보였음)
       vec3 shopc=alb*vec3(1.1,.84,.6)*(.3+.7*max(dot(N,normalize(vec3(.25,1.,.45))),0.));
+      gl_FragColor=vec4(mix(shopc,col,uSky)+frontGlow(sf),1.);
+    }`,
+});
+
+// ── No. 09 이불: 같은 격자를 끝없이 펼쳐진 흰 이불로 ─────────────────────────
+// 솜이 든 이불의 넓고 둥근 부풂, 길게 흐르는 주름, 잔주름. 병 옆에는 누가 막 일어난 듯 길쭉하게 꺼진 자리와 남은 온기.
+// 손바닥을 올리면 천천히 덮이듯 가라앉고 둘레의 천이 밀려 부풀며, 손이 머문 자리는 따뜻한 빛이 남았다가 천천히 식음
+const BLANKET_FN = /* glsl */`
+  vec2 bedC(){return uJar+vec2(.55,-.55);}                                    // 막 일어난 자리(병 오른쪽 앞)
+  float hollow(vec2 p){vec2 d=(p-bedC())*vec2(1.6,.75);return exp(-dot(d,d));}
+  float blH(vec2 p){
+    vec2 q=p+vec2(fbm(p*.3),fbm(p*.3+4.2))*1.3;                              // 주름 방향이 굽이침
+    float h=.22*fbm(p*.38+2.)+.08*fbm(p*.85);                                 // 솜이 든 넓은 부풂(어른 키만 한 둔덕들)
+    float fl=sin(q.x*1.9+1.6*sin(q.y*.7));h+=.075*fl*abs(fl)*(.45+.55*fbm(q*.6));   // 길게 흐르는 큰 주름(둥근 골, 부푼 마루)
+    float cr=1.-abs(sin(dot(q,vec2(.6,1.))*3.8+2.5*fbm(q*1.3)));
+    h+=.022*cr*cr*cr*smoothstep(.3,.7,fbm(q*.9+9.));                           // 군데군데 접힌 주름(능선이 날카로움)
+    h-=.09*hollow(p);                                                          // 누웠던 자리
+    float far=length(p-uJar);
+    return h+.35*(fbm(p*.08)-.5)*smoothstep(5.,25.,far)-.4*smoothstep(8.,40.,far);   // 멀리는 낮게 물러나 달과 하늘이 보이게
+  }
+`;
+if (BLANKET) sea.material = new THREE.ShaderMaterial({
+  uniforms: seaU,
+  vertexShader: SEA_FN + BLANKET_FN + /* glsl */`
+    varying vec3 vW,vN;varying float vDist,vCv;
+    void main(){
+      vec2 p=position.xz,uv=(p-uFc)/uTR+.5;float e=.02+length(p-cameraPosition.xz)*.012;
+      float inT=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+      vec4 tr=texture2D(uTrail,uv)*inT;
+      float y=blH(p),yx=blH(p+vec2(e,0.)),yz=blH(p+vec2(0.,e)),y1=blH(p-vec2(e,0.)),y2=blH(p-vec2(0.,e));
+      vCv=(yx+y1+yz+y2-4.*y)/(e*e);                                             // 오목하면 +(접힌 골), 볼록하면 −(봉우리)
+      vN=normalize(vec3(-(yx-y1)/(2.*e),1.,-(yz-y2)/(2.*e)));
+      vec3 pos=vec3(p.x,position.y+y-tr.r*.07+max(tr.a-tr.r,0.)*.035+pile(p),p.y);   // 눌린 깊이 7cm까지, 둘레는 밀려 부풂
+      vec4 w=modelMatrix*vec4(pos,1.);vW=w.xyz;vDist=length(w.xyz-cameraPosition);
+      gl_Position=projectionMatrix*viewMatrix*w;
+    }`,
+  fragmentShader: SEA_FN + BLANKET_FN + /* glsl */`
+    varying vec3 vW,vN;varying float vDist,vCv;
+    void main(){
+      vec2 p=vW.xz;float dj=length(p-uJar);
+      float sf=spreadF(p);if(sf<0.)discard;
+      vec3 V=normalize(cameraPosition-vW),L=${MOON};
+      vec2 uv=(p-uFc)/uTR+.5;float px=1./${TN}.;
+      float inT=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+      vec4 tr=texture2D(uTrail,uv)*inT;
+      float dx=(texture2D(uTrail,uv+vec2(px,0.)).r-texture2D(uTrail,uv-vec2(px,0.)).r)*inT,dz=(texture2D(uTrail,uv+vec2(0.,px)).r-texture2D(uTrail,uv-vec2(0.,px)).r)*inT;
+      float nk=1.-smoothstep(1.,4.,vDist);
+      // 눌린 자리 둘레로 천이 끌려 생기는 방사형 잔주름
+      vec2 g=vec2(dx,dz);float gl=length(g)*${TN}.*.08;
+      float ang=atan(g.y,g.x);float pull=sin(ang*7.+fbm(p*6.)*3.)*smoothstep(.05,.4,gl)*smoothstep(1.2,.4,gl);
+      // 짜임: 가로세로 실이 엇갈리는 아주 고운 결(가까이에서만)
+      vec2 wv=p*900.;float weave=sin(wv.x)*sin(wv.y+1.57*step(.5,fract(wv.x/6.2832)));
+      vec3 N=normalize(vN+vec3(-dx,0.,-dz)*${TN}.*.06+vec3(-sin(ang),0.,cos(ang))*pull*.07+vec3(weave,0.,weave*.7)*.05*nk);
+      float cv=clamp(vCv*.06,-1.,1.);
+      float ao=clamp(.78-.55*cv,.25,1.)*(1.-.35*smoothstep(.1,.9,tr.r));        // 접힌 골과 눌린 자리 안쪽은 어둡게
+      vec3 alb=vec3(.86,.83,.78)*(.94+.08*fbm(p*3.));                           // 바랜 흰 면(리넨)
+      float wrap=max((dot(N,L)+.45)/1.45,0.);
+      vec3 col=alb*(vec3(.05,.06,.09)+vec3(.7,.74,.88)*wrap*wrap)*ao;   // wrap²: 낮은 달빛에 둔덕의 그늘 쪽이 더 깊어져 부피가 보임
+      col+=vec3(.42,.5,.72)*pow(1.-max(dot(N,V),0.),3.)*.22*ao;                 // 천 표면의 부드러운 솜털 빛(가장자리가 은은하게 밝음)
+      col+=vec3(.55,.6,.75)*pow(max(dot(-V,L),0.),4.)*smoothstep(-.2,.6,-cv)*.08;   // 달을 마주 보면 봉우리 천이 살짝 비침
+      // 남은 온기: 누웠던 자리와 손이 머문 자리에서 호박빛이 천 아래에서 번져 나옴
+      float warm=clamp(tr.b+.32*hollow(p),0.,1.);
+      col=mix(col,col*vec3(1.3,1.02,.78),warm*.7);
+      col+=vec3(1.,.5,.2)*pow(warm,1.3)*(.2+.12*ao);
+      col+=vec3(1.,.6,.3)*exp(-dj*dj/.04)*.035;
+      col=mix(col,vec3(.035,.045,.08),1.-exp(-vDist*.05));                      // 먼 곳은 밤 공기에 묻힘
+      vec3 shopc=alb*vec3(1.1,.84,.6)*(.3+.7*max(dot(N,normalize(vec3(.25,1.,.45))),0.))*ao;
+      gl_FragColor=vec4(mix(shopc,col,uSky)+frontGlow(sf),1.);
+    }`,
+});
+
+// ── No. 14 달의 그늘에 고인 물결: 같은 격자를 끝없이 고인 검은 물로 ─────────────
+// 바람 없는 물이 비단처럼 밤하늘과 달을 비춤. 손이 닿은 자리부터 낮고 느린 둥근 물결이 번지고, 물결이 지나는 자리 아래로 서늘한 빛이 비침
+if (POOL) sea.material = new THREE.ShaderMaterial({
+  uniforms: seaU,
+  vertexShader: /* glsl */`
+    varying vec3 vW;varying float vDist;
+    void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vDist=length(w.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*w;}`,
+  fragmentShader: SEA_FN + /* glsl */`
+    varying vec3 vW;varying float vDist;
+    vec3 skyC(vec3 d){vec3 L=${MOON};                                            // 하늘 셰이더와 같은 밤하늘(별 없이)
+      vec3 c=mix(vec3(.035,.055,.11),vec3(.004,.008,.024),pow(clamp(d.y*1.5,0.,1.),.55));
+      float m=max(dot(d,L),0.);c+=vec3(.42,.52,.78)*(pow(m,60.)*.2+pow(m,7.)*.07);
+      c+=vec3(.2,.26,.42)*exp(-abs(d.y)*11.)*pow(max(dot(normalize(d.xz),normalize(L.xz)),0.),10.)*.55;
+      return c;}
+    void main(){
+      vec2 p=vW.xz;float dj=length(p-uJar);
+      float sf=spreadF(p);if(sf<0.)discard;
+      vec3 V=normalize(cameraPosition-vW),L=${MOON};
+      vec2 uv=(p-uFc)/uTR+.5;float px=1./${TN}.;
+      float inT=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
+      float h=texture2D(uTrail,uv).r*inT;
+      float hx=(texture2D(uTrail,uv+vec2(px,0.)).r-texture2D(uTrail,uv-vec2(px,0.)).r)*inT,hz=(texture2D(uTrail,uv+vec2(0.,px)).r-texture2D(uTrail,uv-vec2(0.,px)).r)*inT;
+      float nk=1.-smoothstep(2.,10.,vDist);
+      // 아주 느린 너울과 비단 같은 잔결(바람이 없어 거의 거울)
+      float e=.05,s0=fbm(p*.6+uTime*.03),sx=fbm(p*.6+vec2(e*.6,0.)+uTime*.03),sz=fbm(p*.6+vec2(0.,e*.6)+uTime*.03);
+      float f0=vnoise(p*vec2(5.,14.)+vec2(0.,uTime*.12));
+      vec3 N=normalize(vec3(-hx*${TN}.*.5-(sx-s0)/e*.012,1.,-hz*${TN}.*.5-(sz-s0)/e*.012)+vec3(0.,0.,(f0-.5)*.012*nk));
+      vec3 R=reflect(-V,N);float fr=.02+.98*pow(1.-max(dot(N,V),0.),5.);
+      vec3 refl=skyC(R);
+      float m=max(dot(R,L),0.);
+      refl+=vec3(1.45,1.38,1.2)*smoothstep(.99955,.99975,m)*.9;                  // 물에 비친 달(물결이 지나면 일그러짐)
+      refl+=vec3(.75,.8,.95)*(pow(m,220.)*.6+pow(m,26.)*.08);                    // 달빛 길
+      // 물속: 거의 검은 물, 물결이 지나는 자리 아래로 서늘한 빛이 낮게 번짐
+      float wave=clamp(abs(h)*2.2+length(vec2(hx,hz))*${TN}.*.4,0.,1.);
+      vec3 deep=vec3(.004,.008,.016)+vec3(.12,.2,.36)*wave*.55+vec3(.05,.08,.14)*smoothstep(.6,0.,dj)*.15;
+      vec3 col=mix(deep,refl,fr);
+      col+=vec3(.6,.7,.95)*pow(max(dot(N,normalize(L+V)),0.),900.)*1.2*nk;         // 물결 마루에 맺힌 달빛 반짝임
+      col=mix(col,vec3(.035,.05,.10),1.-exp(-vDist*.04));
+      vec3 shopc=vec3(.03,.025,.02)+refl*.25;
       gl_FragColor=vec4(mix(shopc,col,uSky)+frontGlow(sf),1.);
     }`,
 });
@@ -777,11 +912,11 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), new THREE.Shade
       gl_FragColor=vec4(c,1.);
     }`,
 }));
-sky.visible = false; scene.add(sky);
+sky.visible = false; sky.userData.noFocus = true; scene.add(sky);
 // uMode 1: 쏟은 자리(uC)에서 동그랗게 번져 화면을 덮고(uIn), 다시 가운데부터 걷힘(uOut). 0: 아래에서 피어오르는 안개(다시 담을 때)
 const veilU = { uVeil: { value: 0 }, uTime: { value: 0 }, uSky: { value: 0 },
   uMode: { value: 0 }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uIn: { value: 0 }, uOut: { value: 0 }, uAsp: { value: 1 },
-  uCol: { value: new THREE.Color(...(WAVE ? [0.22, 0.34, 0.48] : MOSS ? [0.08, 0.16, 0.08] : [0.8, 0.84, 0.94])) } };
+  uCol: { value: new THREE.Color(...(WAVE ? [0.22, 0.34, 0.48] : MOSS ? [0.08, 0.16, 0.08] : BLANKET ? [0.86, 0.8, 0.7] : POOL ? [0.1, 0.15, 0.26] : [0.8, 0.84, 0.94])) } };
 const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   uniforms: veilU, transparent: true, depthTest: false, depthWrite: false,
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -800,7 +935,7 @@ const veil = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
       gl_FragColor=vec4(c,a);
     }`,
 }));
-veil.frustumCulled = false; veil.renderOrder = 999; scene.add(veil);
+veil.frustumCulled = false; veil.renderOrder = 999; veil.userData.noFocus = true; scene.add(veil);
 const moon = new THREE.DirectionalLight(0x9db4ff, 1.5); moon.position.set(1.7, 1.15, -9.8);
 const under = new THREE.PointLight(0xffa860, 0.3, 1.6, 2);   // 병 아래 따뜻한 빛(병이 번쩍이지 않게 약하게) under.position.set(jp.x - 0.2, SEA_Y + 0.02, jp.z + 0.05);
 const amb = new THREE.AmbientLight(0x243154, 0.9);
@@ -1004,7 +1139,7 @@ const vol = KIND === 3 && !new URLSearchParams(location.search).has('flat') && h
     fragmentShader: 'uniform sampler2D uV;uniform vec2 uPx;varying vec2 vUv;void main(){gl_FragColor=(texture2D(uV,vUv+uPx)+texture2D(uV,vUv-uPx)+texture2D(uV,vUv+uPx*vec2(1.,-1.))+texture2D(uV,vUv-uPx*vec2(1.,-1.)))*.25;}',
     depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   }));
-  over.frustumCulled = false; over.renderOrder = -1; over.visible = false; scene.add(over); resize();
+  over.frustumCulled = false; over.renderOrder = -1; over.visible = false; over.userData.noFocus = true; scene.add(over); resize();
   sky.renderOrder = -3; sea.renderOrder = -2;
   const vp = new THREE.Matrix4();
   return {
@@ -1043,7 +1178,7 @@ function world(isSky) {
 // ── 가게가 쏟은 자리부터 녹아 사라짐 ───────────────────────────────────
 // 가게의 모든 재질에 "uDisC에서 uDisR 안쪽은 지움, 경계는 내용물 빛으로 빛남"을 덧붙임(처음 불러올 때 한 번).
 // 병과 같은 재질을 쓰는 가게 물건은 재질을 복제해서 붙임(병은 지워지면 안 되므로). 직접 만든 셰이더는 물건째 숨김
-const disU = { uDisR: { value: -1 }, uDisC: { value: V(0, 0, 0) }, uDisCol: { value: new THREE.Color(...(WAVE ? [1, 0.78, 0.45] : MOSS ? [0.45, 0.85, 0.5] : [0.75, 0.85, 1])) } };
+const disU = { uDisR: { value: -1 }, uDisC: { value: V(0, 0, 0) }, uDisCol: { value: new THREE.Color(...(WAVE ? [1, 0.78, 0.45] : MOSS ? [0.45, 0.85, 0.5] : BLANKET ? [1, 0.82, 0.6] : POOL ? [0.55, 0.7, 1] : [0.75, 0.85, 1])) } };
 const DIS_FN = /* glsl */`
   uniform float uDisR;uniform vec3 uDisC,uDisCol;varying vec3 vDisW;
   float disH(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
@@ -1105,7 +1240,7 @@ const wait = (sec) => tween(Math.max(0.01, sec * Q), () => {}, (k) => k);
 
 async function open() {
   if (state !== 'sealed') return;
-  state = 'opening'; audio(); dragY = null; pull = 0;
+  state = 'opening'; audio(); dragY = null; pull = 0; again.hidden = true;
   body.classList.remove('grab', 'grabbing'); body.classList.replace('sealed', 'open');
   hint.style.opacity = 0; J.g.rotation.z = 0;
   // 병을 열어 쏟지 않음(사용자 요청 2026-11-27): 기계 받침에 놓인 병을 기계가 읽으면, 병 속 빛이 부풀고 그 자리부터 주변이 그 병의 풍경으로 바뀜
@@ -1132,9 +1267,11 @@ async function open() {
   world(true); seaU.uR.value = 80;
   camTo(P_SEA(), 2.6 * Q);
   await wait(1.2);
-  state = 'open'; moved = 0;
+  state = 'open'; moved = 0; again.textContent = '가게로 돌아가기';
   hint.textContent = WAVE ? '꾹 누른 채 모래에 그어 보세요. 파도가 다녀가면 지워져요'
-    : MOSS ? '쓸면 결이 누워요. 꾹 눌렀다 떼 보세요' : '천천히 쓸어 보세요. 꾹 누르면 더 깊이 들어가요';
+    : MOSS ? '쓸면 결이 누워요. 꾹 눌렀다 떼 보세요'
+    : BLANKET ? '손바닥을 올려 두고 가만히 눌러 보세요. 머문 자리에 온기가 남아요'
+    : POOL ? '물 위를 천천히 쓸거나, 꾹 눌렀다 떼 보세요' : '천천히 쓸어 보세요. 꾹 누르면 더 깊이 들어가요';
   hint.style.opacity = 1; again.hidden = false;
 }
 async function reseal() {
@@ -1153,6 +1290,7 @@ async function reseal() {
   body.classList.replace('open', 'sealed'); body.classList.remove('veil', 'sky');
   await tween(1.0 * Q, (k) => { veilU.uVeil.value = 1 - k; });
   state = 'sealed'; hint.textContent = '병을 누르면 다시 펼쳐져요. 위에서 다른 병으로 바꿀 수도 있어요'; hint.style.opacity = 1; window.moriBgm?.level(1, 1.5);
+  again.textContent = '병 고르러 돌아가기'; again.hidden = false;                       // 받침 앞에서는 가게(병 고르기)로 돌아가는 길
 }
 // 병이 받침에 놓이면 기계가 읽고 곧바로 주변이 바뀜. 위의 병 이름으로 바꿔 들어온 경우엔 새 병이 받침에 내려앉는 것부터 보여 줌
 (async () => {
@@ -1166,21 +1304,26 @@ async function reseal() {
   await wait(window.__moriSmooth ? 1.6 : 0.4);
   open();
 })();
-again.onclick = reseal;
+// 풍경이 펼쳐져 있으면 병에 다시 담고, 병 앞이면 가게의 병 고르기로 돌아감
+again.onclick = () => {
+  if (state === 'open') return reseal();
+  if (state !== 'sealed') return;
+  document.documentElement.classList.remove('in'); setTimeout(() => { location.href = `./?pick=${KNAME}`; }, 380);
+};
 $('#uncork').onclick = open;
 
 // ── 포인터: 코르크 끌기와 구름 만지기 ──────────────────────────────────
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(V(0, 1, 0), -(SEA_Y + (WAVE ? 0 : 0.04))), hit = V(0, 0, 0);
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(V(0, 1, 0), -(SEA_Y + (WAVE || POOL ? 0 : 0.04))), hit = V(0, 0, 0);
 // 마우스 광선이 실제 구름 겉면(울퉁불퉁한 높이)에 닿는 점을 GPU에서 찾아 1픽셀로 돌려받음.
 // 평평한 바닥판으로 계산하면 봉우리가 높은 곳에서 손자국이 커서보다 뒤쪽에 찍힘
-const pickRT = half && !WAVE ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false }) : null, pickBuf = new Float32Array(4);
+const pickRT = half && !WAVE && !POOL ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, depthBuffer: false }) : null, pickBuf = new Float32Array(4);
 const pickU = { ...seaU, uRo: { value: V(0, 0, 0) }, uRd: { value: V(0, -1, 0) }, uY: { value: SEA_Y } };
 const pickScene = new THREE.Scene();
 pickScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   uniforms: pickU, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: SEA_FN + (MOSS ? MOSS_FN : '') + /* glsl */`
+  fragmentShader: SEA_FN + (MOSS ? MOSS_FN : BLANKET ? BLANKET_FN : '') + /* glsl */`
     uniform vec3 uRo,uRd;uniform float uY;
-    float gap(float t){vec3 p=uRo+uRd*t;vec2 uv=(p.xz-uFc)/uTR+.5;return p.y-(uY+${MOSS ? 'mossH(p.xz)-dent(uv)*.02' : 'height(p.xz-drag(uv))-dent(uv)*.05'});}
+    float gap(float t){vec3 p=uRo+uRd*t;vec2 uv=(p.xz-uFc)/uTR+.5;return p.y-(uY+${MOSS ? 'mossH(p.xz)-dent(uv)*.02' : BLANKET ? 'blH(p.xz)-dent(uv)*.07' : 'height(p.xz-drag(uv))-dent(uv)*.05'});}
     void main(){
       float a=0.,b=-1.;
       for(int i=1;i<=64;i++){float t=float(i)*.16;if(gap(t)<0.){b=t;break;}a=t;}
@@ -1306,13 +1449,19 @@ X.hooks.push((dt, time) => {
       tU.uStr.value = on ? 0.18 + 0.82 * press : 0;
       tU.uRad.value = (0.045 + 0.03 * press) / TR;
       if (on && speed > 0.8 && Math.random() < dt * speed * 3) { drops.spray(cur, 1, 0.7); sfx('drip', { gain: 0.14, rate: 1 + Math.random() * 0.5, pan: panAt(cur) }); }   // 빠르게 쓸면 가끔 한 방울
+    } else if (BLANKET) {                               // 이불: 손바닥 크기, 올려만 둬도 조금, 누르면 깊이
+      tU.uStr.value = on ? 0.25 + 0.75 * press : 0;
+      tU.uRad.value = (0.07 + 0.04 * press) / TR;
+    } else if (POOL) {                                  // 물: 스치면 가늘게, 누르면 손끝만큼 눌렸다가 떼면 물결
+      tU.uStr.value = on ? 0.06 + 0.5 * press : 0;
+      tU.uRad.value = (0.02 + 0.025 * press) / TR;
     } else {
       tU.uStr.value = on ? 0.1 + 0.32 * press : 0;     // 스칠 때는 거의 안 파이고, 눌러도 얕게
       tU.uRad.value = (0.08 + 0.05 * press) / TR;
     }
     tU.uK.value = Math.min(3, dt * 60);
     tU.uVDecay.value = Math.exp(-dt / (MOSS ? 1.4 : 0.9));   // 끌려간 결은 1초쯤 뒤 제자리로(이끼 결은 조금 더 천천히 일어남)
-    if (tU.uDecay.value > 0) tU.uDecay.value = WAVE || MOSS ? 1 : Math.exp(-dt / 1.6);   // 구름은 파인 자리가 금방 차오름, 모래는 파도가 올 때까지 남음, 이끼는 용수철로 돌아옴
+    if (tU.uDecay.value > 0) tU.uDecay.value = WAVE || MOSS || BLANKET || POOL ? 1 : Math.exp(-dt / 1.6);   // 구름은 파인 자리가 금방 차오름, 모래는 파도가 올 때까지 남음, 이끼는 용수철로 돌아옴
     tU.uPrev.value = rtA.texture;
     renderer.setRenderTarget(rtB); renderer.render(tScene, tCam); renderer.setRenderTarget(null);
     [rtA, rtB] = [rtB, rtA]; seaU.uTrail.value = rtA.texture;
@@ -1332,9 +1481,10 @@ X.hooks.push((dt, time) => {
 // 효과음은 CC0와 Pixabay Content License(출처 표기 없이 사용 가능). 파일과 원본 주소는 sound/출처.md
 // 손이 닿는 소리와 한 번씩 나는 소리는 화면에서 닿은 쪽(왼쪽·오른쪽)에서 들림
 const VOL = 0.6;
-const QUIET = !WAVE && !MOSS;   // 구름은 쏟을 때·쓸 때·누를 때 소리를 내지 않음(천 스치는 소리도, 바람 잡음도 사용자가 "어울리지 않는다"고 함). 낮은 배경 바람만 남김
-const RUB = WAVE ? 'sandscratch' : MOSS ? 'rub_moss' : '', AMB = WAVE ? 'amb_wave' : MOSS ? 'amb_moss' : 'amb_cloud';   // 쓸 때 소리, 배경 소리(배경은 크기를 −24 LUFS로 맞춘 Freesound CC0 녹음)
-const SND = ['drip', 'swell', 'reseal', AMB, ...(WAVE ? [RUB, 'sandpour'] : MOSS ? [RUB, 'waterpour', 'press_moss'] : [])];   // 이 촉감에 쓰는 것만 받음
+const QUIET = !WAVE && !MOSS;   // 이불·고인 물도 아직 소리 없음: 후보를 먼저 들려주고 고른 뒤 넣기로 함
+const NEWK = BLANKET || POOL;   // 구름은 쏟을 때·쓸 때·누를 때 소리를 내지 않음(천 스치는 소리도, 바람 잡음도 사용자가 "어울리지 않는다"고 함). 낮은 배경 바람만 남김
+const RUB = WAVE ? 'sandscratch' : MOSS ? 'rub_moss' : '', AMB = WAVE ? 'amb_wave' : MOSS ? 'amb_moss' : NEWK ? '' : 'amb_cloud';   // 쓸 때 소리, 배경 소리(배경은 크기를 −24 LUFS로 맞춘 Freesound CC0 녹음)
+const SND = ['drip', 'swell', 'reseal', ...(AMB ? [AMB] : []), ...(WAVE ? [RUB, 'sandpour'] : MOSS ? [RUB, 'waterpour', 'press_moss'] : [])];   // 이 촉감에 쓰는 것만 받음
 let AC = null, master, tPan, tGain, tLP, ambGain, muted = !!window.moriBgm?.muted;   // 가게에서 소리를 꺼 두었으면 그대로 이어받음
 const buf = {};
 function audio() {

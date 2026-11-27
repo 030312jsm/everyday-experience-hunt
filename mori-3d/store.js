@@ -12,7 +12,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = (s) => document.querySelector(s);
-const X = { lmI: 1.5, lmMats: [] };   // 다른 파일(touch/)과 조율용 손잡이. 아래쪽에서 나머지를 채움
+const X = { lmI: 1.25, lmMats: [] };   // lmI: 구운 간접광 세기. 굽기 배율이 0.066→0.041로 바뀐 만큼(2.0×0.62) 낮춤(2026-11-27 고급 재질로 다시 구움)   // 다른 파일(touch/)과 조율용 손잡이. 아래쪽에서 나머지를 채움
 const canvas = $('#gl');
 const mobile = matchMedia('(max-width: 760px)').matches;
 
@@ -959,7 +959,18 @@ const POSE = {
 
 const cam = { p: POSE.hero.p.clone(), t: POSE.hero.t.clone() };
 const pointer = { x: 0, y: 0 };
-addEventListener('pointermove', (e) => { pointer.x = e.clientX / innerWidth - 0.5; pointer.y = e.clientY / innerHeight - 0.5; }, { passive: true });
+const focus = { d: 1, want: 1, t: 0, aim: false };
+addEventListener('pointermove', (e) => { pointer.x = e.clientX / innerWidth - 0.5; pointer.y = e.clientY / innerHeight - 0.5; focus.aim = true; }, { passive: true });
+// 마우스가 가리키는 물체까지의 깊이(카메라 앞 방향 거리). 숨긴 것과 userData.noFocus가 붙은 것(화면 덮개, 하늘, 셰이더로만 모양을 만드는 바닥)은 건너뜀.
+// 아무것도 안 맞으면 X.focusY 높이의 바닥판, 그것도 없으면 멀리(40m)
+const fRay = new THREE.Raycaster(), fNdc = new THREE.Vector2(), fPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), fHit = new THREE.Vector3();
+const seen = (o) => { for (; o; o = o.parent) if (!o.visible || o.userData.noFocus) return false; return true; };
+function aimFocus() {
+  fNdc.set(pointer.x * 2, -pointer.y * 2); fRay.setFromCamera(fNdc, camera);
+  let p = fRay.intersectObjects(scene.children, true).find((h) => h.object.isMesh && seen(h.object))?.point;
+  if (!p && X.focusY != null) { fPlane.constant = -X.focusY; p = fRay.ray.intersectPlane(fPlane, fHit); }
+  return p ? Math.max(0.05, -fHit.copy(p).applyMatrix4(camera.matrixWorldInverse).z) : 40;
+}
 
 // ---------- 시간에 따른 움직임 ----------
 const io = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -1100,6 +1111,13 @@ export function setMode(m) {
   if (m === 'tour' && step < 0) enter(0, 0);
 }
 export function setActive(a) { active = a; }
+// 촉감 화면에서 돌아올 때: 날아오는 움직임 없이 n단계 자리로 바로(병 k를 받침 위에 올려 둔 채)
+export function jump(n, k) {
+  if (k) kind = k;
+  mode = 'tour'; enter(n, 0); stopTweens();
+  const P = [POSE.front, POSE.hall, POSE.shelf, POSE.seat, POSE.seat, POSE.touch, POSE.swap][n];
+  cam.p.copy(P.p); cam.t.copy(P.t); camera.position.copy(P.p); camera.lookAt(P.t);
+}
 
 // ---------- 포인터: 병 고르기와 홈 누르기 ----------
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -1202,7 +1220,12 @@ function update(dt) {
   camera.position.copy(cam.p).add(V(pointer.x * sway + drift + Math.sin(time * 0.6) * 0.004, -pointer.y * sway * 0.4 + Math.sin(time * 0.9 + 1) * 0.003, 0));   // 손에 든 카메라처럼 아주 작은 숨결
   camera.lookAt(cam.t);
   const fd = camera.position.distanceTo(cam.t);
-  bokeh.enabled = dofOn && fd < (skyMode ? 12 : 1.8); bokeh.uniforms.focus.value = fd;   // 늘 카메라가 바라보는 곳에 초점. 촉감 풍경에서도 손이 닿는 바닥만 또렷하고 먼 곳은 흐리게
+  bokeh.enabled = dofOn && fd < (skyMode ? 12 : 1.8);   // 가까이 볼 때만 얕은 초점
+  if (bokeh.enabled) {                                     // 초점은 마우스가 가리키는 곳(사진기 자동 초점처럼 0.2초쯤에 걸쳐 따라감). 마우스를 안 쓰면 카메라가 바라보는 곳
+    if ((focus.t -= dt) <= 0) { focus.t = 0.09; focus.want = focus.aim ? aimFocus() : fd; }
+    focus.d += (focus.want - focus.d) * (1 - Math.exp(-dt * 5));
+  } else focus.d = focus.want = fd;
+  bokeh.uniforms.focus.value = focus.d;
   bokeh.uniforms.aperture.value = skyMode ? 0.0045 : 0.009; bokeh.uniforms.maxblur.value = skyMode ? 0.0045 : 0.0055;
   for (const f of X.hooks) f(dt, time);
 }

@@ -46,6 +46,40 @@ point('shelfL', 0xffb070, 3, (-2, 1.9, -4.9)); point('shelfR', 0xffb070, 3, (2, 
 spot('spot', 0xffc48a, 20, (0, 3.25, -0.9), (0, 0, -1.2), 0.8, 0.85)
 spot('disp', 0xfff3e4, 7, (-0.05, 2.9, -3.4), (0.2, 0.96, -4.3), 0.26, 1.0)
 
+point('sconceL', 0xffc488, 1.4, (-0.03, 1.95, 4.32)); point('sconceR', 0xffc488, 1.4, (1.93, 1.95, 4.32))   # 문 양옆 황동 벽등(2026-11-27)
+
+# 웹에서 입히는 재질 사진의 평균 색 × 웹의 tint(store.js SKIN)를 굽기 재질의 바탕색으로 씀: 튕긴 빛의 색과 세기가 웹 화면과 맞도록.
+# 굽는 동안만 복사본을 쓰고, 내보내기 전에 원래 재질로 되돌림(웹이 재질 이름으로 사진을 찾음)
+WAL, HER, LEA, PLA, NER = (0.3407, 0.2006, 0.1197), (0.2938, 0.1628, 0.0749), (0.082, 0.027, 0.0054), (0.2724, 0.2224, 0.1536), (0.0504, 0.0538, 0.0521)
+def k(c, t): return tuple(v * t for v in c)
+ALB = {'Lime and chalk': k(WAL, 0.2), 'Smoked oak': k(WAL, 0.2), 'Quarter sawn oak': k(WAL, 0.42), 'Basalt and shell terrazzo': NER, 'Umbrian earth render': k(PLA, 0.2)}
+PART = {('room_floor', 'Smoked oak'): k(HER, 0.32), ('door', 'Smoked oak'): k(WAL, 0.26), ('shelf', 'Quarter sawn oak'): k(WAL, 0.24),
+        ('stool_', 'Quarter sawn oak'): k(LEA, 0.75), ('counter_center', 'Quarter sawn oak'): NER}   # (맨 위 부모 이름 앞부분, 재질) → 색
+BRASS = (0.78, 0.55, 0.28)
+def top(o):
+    while o.parent: o = o.parent
+    return o.name
+orig, made = [], {}
+for o in [o for o in scn.objects if o.type == 'MESH']:
+    root = top(o)
+    for slot in o.material_slots:
+        m = slot.material
+        if not m: continue
+        n = m.name.split('.')[0]
+        rgb = next((c for (p, mn), c in PART.items() if root.startswith(p) and n == mn), None); metal = 0.0
+        if rgb is None and root.startswith('stool_') and n == 'Blackened steel': rgb, metal = BRASS, 1.0
+        if rgb is None and n in ALB: rgb = ALB[n]
+        if rgb is None and n == 'Aged brass': rgb, metal = BRASS, 1.0
+        if rgb is None: continue
+        key = (n, rgb, metal)
+        if key not in made:
+            c = m.copy(); bs = c.node_tree.nodes.get('Principled BSDF')
+            for l in list(bs.inputs['Base Color'].links): c.node_tree.links.remove(l)
+            bs.inputs['Base Color'].default_value = (*rgb, 1); bs.inputs['Metallic'].default_value = metal
+            made[key] = c
+        orig.append((slot, m)); slot.material = made[key]
+print('repainted', len(orig), 'slots', len(made), 'materials')
+
 meshes = [o for o in scn.objects if o.type == 'MESH']
 # 두 번째 UV 'LM': 모든 메시를 한 장(아틀라스)에 겹치지 않게 펼침
 for o in meshes:
@@ -103,6 +137,8 @@ for o in meshes:
     for slot in o.material_slots:
         m = slot.material
         if m and m.node_tree.nodes.get('BAKE'): m.node_tree.nodes.remove(m.node_tree.nodes['BAKE'])
+for slot, m in orig: slot.material = m   # 굽기용 색 복사본을 원래 재질로 되돌림
+for c in made.values(): bpy.data.materials.remove(c)
 for o in meshes: o.data.uv_layers.active = o.data.uv_layers['UVMap']
 for o in list(scn.objects):
     if o.type == 'LIGHT': bpy.data.objects.remove(o)

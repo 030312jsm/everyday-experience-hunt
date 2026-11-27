@@ -57,7 +57,7 @@ main::after{content:"";position:fixed;inset:auto 0 0 0;height:30vh;z-index:3;poi
 
 @media (max-width:760px){
   #bar{padding:14px 18px}
-  #bar{flex-wrap:wrap;row-gap:6px}#kinds{order:3;flex:0 0 100%;justify-content:center;gap:14px}.mark{order:1}#mute{order:2}
+  #bar{flex-wrap:wrap;row-gap:6px}#kinds{order:3;flex:0 0 100%;justify-content:center;flex-wrap:wrap;gap:0 12px}.mark{order:1}#mute{order:2}
   #kinds a{font-size:12.5px}
   body.open #copy{left:18px;top:70px;width:calc(100vw - 36px)}
   #again{right:18px;bottom:18px}

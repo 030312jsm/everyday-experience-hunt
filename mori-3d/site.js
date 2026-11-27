@@ -6,7 +6,7 @@ const hero = $('#hero'), store = $('#store'), stepsEl = $('#steps'), cap = $('#c
 const readout = $('#readout'), hint = $('#hint'), tip = $('#tip'), open = $('#open');
 const prev = $('#tprev'), next = $('#tnext');
 const LAST = S.STEPS.length - 1;
-const NAME = { 1: 'wave', 3: 'cloud', 4: 'moss' }, KOF = { wave: 1, cloud: 3, moss: 4 };   // 열어서 쏟아 볼 수 있는 병
+const NAME = { 1: 'wave', 2: 'blanket', 3: 'cloud', 4: 'moss', 5: 'pool' }, KOF = { wave: 1, blanket: 2, cloud: 3, moss: 4, pool: 5 };   // 촉감 풍경이 있는 병(다섯 병 모두)
 const TOUCH = Object.fromEntries(Object.entries(NAME).map(([k, n]) => [k, `./?k=${n}`]));
 
 S.STEPS.forEach((s, i) => {
@@ -91,7 +91,7 @@ async function startTouch(k, smooth) {
   await new Promise((r) => { css.onload = css.onerror = r; document.head.appendChild(css); });
   document.querySelector('link[href="style.css"]').disabled = true;
   document.querySelector('#bar').outerHTML = '<header id="bar"><a href="./" class="mark">mori</a><nav id="kinds" aria-label="촉감 고르기">'
-    + '<a href="./?k=cloud" data-k="cloud">No. 13 구름</a><a href="./?k=wave" data-k="wave">No. 07 파도</a><a href="./?k=moss" data-k="moss">No. 03 이끼</a>'
+    + '<a href="./?k=moss" data-k="moss">No. 03 이끼</a><a href="./?k=wave" data-k="wave">No. 07 파도</a><a href="./?k=blanket" data-k="blanket">No. 09 이불</a><a href="./?k=cloud" data-k="cloud">No. 13 구름</a><a href="./?k=pool" data-k="pool">No. 14 달그늘</a>'
     + '</nav><button id="mute" type="button" aria-pressed="false">소리 끄기</button></header>';
   document.querySelector('main').innerHTML = '<div id="copy"><p class="kicker"></p><h1></h1><p id="sense"></p></div>'
     + '<p id="hint" role="status">기계가 병을 읽고 있어요</p><button id="uncork" type="button" class="sr">이 병의 풍경 펼치기</button><button id="again" type="button" hidden>가게로 돌아가기</button>';
@@ -112,6 +112,8 @@ open.onclick = (e) => { e.preventDefault(); startTouch(S.getKind(), true); };
 addEventListener('popstate', () => location.reload());                           // 뒤로 가기: 처음부터 다시
 const k0 = KOF[new URLSearchParams(location.search).get('k')];
 if (k0) { hero.hidden = true; startTouch(k0, false); }                              // 주소에 촉감이 있으면 바로 그 병 앞에서 시작
+const back = KOF[new URLSearchParams(location.search).get('pick')];               // 촉감 화면에서 '병 고르러 돌아가기'로 온 경우: 그 병을 받침에 올린 채 병 고르기 단계에서 시작
+if (!k0 && back) { hero.hidden = true; store.hidden = false; S.jump(2, back); }
 
 // ── 브금(bgm.js): 바깥 틀이 들고 있어 소리 끔 상태도 화면이 새로 불린 뒤 그대로 이어짐 ──
 const bgm = window.moriBgm, shopMute = $('#mute');

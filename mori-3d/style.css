@@ -76,7 +76,7 @@ main a,main button{pointer-events:auto}
 #tip{position:fixed;z-index:6;pointer-events:none;padding:6px 12px;background:rgba(8,6,5,.82);font-family:var(--serif);font-size:13px;transform:translate(14px,-120%)}
 
 @media (max-width:760px){
-  #bar{padding:14px 16px;flex-wrap:wrap;row-gap:6px}#bar nav{order:3;flex:0 0 100%;justify-content:center;gap:14px}#bar .mark{order:1}#mute{order:2}
+  #bar{padding:14px 16px;flex-wrap:wrap;row-gap:6px}#bar nav{order:3;flex:0 0 100%;justify-content:center;flex-wrap:wrap;gap:0 12px}#bar .mark{order:1}#mute{order:2}
   #stage{top:92px}
   #choices{left:16px;top:140px}
   .split{width:42vw;font-size:16px;top:auto;bottom:34vh;transform:none}#senseL{left:16px}#senseR{right:16px}
