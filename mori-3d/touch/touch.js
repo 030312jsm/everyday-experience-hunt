@@ -385,7 +385,7 @@ if (MOSS) sea.material = new THREE.ShaderMaterial({
       float ao=1.-.6*smoothstep(.62,.85,sk.y)*step(sk.y,.86)*tread*onSt;         // 다음 단 모서리 밑, 디딤돌 안쪽 구석은 빛이 덜 듦
       ao*=1.-.3*(1.-tread)*smoothstep(.95,.86,sk.y)*onSt;                         // 계단 앞면 아래쪽도 어둡게
       ao*=.75+.25*dome;                                                          // 이끼 방석 사이 틈
-      vec3 col=alb*(vec3(.06,.08,.11)+vec3(.62,.72,.95)*wrap)*ao;
+      vec3 col=alb*(vec3(.075,.078,.085)+vec3(.72,.74,.82)*wrap+vec3(.09,.085,.07)*(1.-tread)*onSt)*ao;   // 달빛은 은빛에 가깝게(실제 달빛 사진은 덜 푸름). 계단 앞면은 하늘빛을 조금 받아 젖은 돌이 보이게
       col+=vec3(.25,.4,.15)*pow(max(dot(-Vw,L),0.),3.)*smoothstep(.5,.85,tuft)*mo*(1.-jn)*.35*nk;   // 달을 마주 보면 이끼 끝이 비침
       vec3 H=normalize(L+Vw);float sh=max(max(lay,st),max(max(leaf,lp)*.7,pud));
       col+=vec3(.7,.78,.95)*pow(max(dot(N,H),0.),mix(18.,160.,sh))*mix(.03,.5,max(max(lay,st*.25),leaf*.4));   // 누운 자리, 젖은 돌과 잎은 물기로 번들거림
@@ -400,7 +400,7 @@ if (MOSS) sea.material = new THREE.ShaderMaterial({
       float spo=step(.985,hash(sc+41.))*smoothstep(.14,.05,length(fract(sg)-.5))*mo*(1.-jn)*nk;
       col=mix(col,vec3(.5,.24,.1)*(.2+.8*wrap),spo);                           // 이끼 포자낭: 가늘게 솟은 끝의 작은 적갈색 알
       col+=vec3(1.,.6,.3)*exp(-dj*dj/.04)*.035;                                // 병 아래의 아주 약한 온기
-      col=mix(col,vec3(.035,.05,.10),1.-exp(-vDist*.13));                      // 먼 곳은 비 갠 밤안개에 묻힘
+      col=mix(col,vec3(.03,.038,.055),1.-exp(-vDist*.075));                    // 먼 곳은 비 갠 밤안개에 묻힘(예전엔 8m만 가도 파랗게 덮여 계단이 납작해 보였음)
       vec3 shopc=alb*vec3(1.1,.84,.6)*(.3+.7*max(dot(N,normalize(vec3(.25,1.,.45))),0.));
       gl_FragColor=vec4(mix(shopc,col,uSky)+frontGlow(sf),1.);
     }`,
@@ -768,7 +768,9 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), new THREE.Shade
       float m=max(dot(d,L),0.),up=smoothstep(-.09,.02,L.y);
       c+=vec3(.42,.52,.78)*(pow(m,900.)*.5+pow(m,60.)*.2+pow(m,7.)*.07)*up;      // 달무리
       c+=vec3(.2,.26,.42)*exp(-abs(d.y)*11.)*pow(max(dot(normalize(d.xz),normalize(L.xz)),0.),10.)*.55*up;   // 달 아래 지평선이 밝아짐
-      vec3 g=floor(d*230.);c+=step(.9984,hash(g.xy+g.z*7.))*vec3(.8,.85,1.)*smoothstep(.03,.35,d.y)*(1.-pow(m,30.))*.9;  // 별(달 곁은 묻힘)
+      for(int k=0;k<2;k++){float S=k==0?140.:320.;vec3 sd=d*S,gi=floor(sd),gf=fract(sd)-.5;float hs=hash(gi.xy+gi.z*7.+float(k)*13.);   // 별: 칸마다 하나씩, 칸 안 아무 데나, 크기·밝기·색이 제각각인 둥근 점
+        vec3 o=vec3(hash(gi.xy+1.3),hash(gi.yz+2.1),hash(gi.zx+3.7))-.5;float r=length(gf-o*.7),b=pow(hash(gi.yz+5.),6.);
+        c+=step(k==0?.985:.975,hs)*smoothstep(.06+.1*b,0.,r)*mix(vec3(1.,.86,.7),vec3(.75,.85,1.),hash(gi.zx+9.))*(.25+2.2*b)*smoothstep(.02,.3,d.y)*(1.-pow(m,30.));}
       vec2 mu=(d.xy-L.xy)/.03;float rr=dot(mu,mu);                               // 달: 반지름 약 1.7도
       vec3 face=vec3(1.5,1.42,1.22)*(.72+.28*fbm(mu*1.7+4.))*(1.-.3*rr);         // 얼룩과 가장자리 어두워짐
       c=mix(c,face,smoothstep(1.,.86,rr));
@@ -979,12 +981,12 @@ const vol = KIND === 3 && !new URLSearchParams(location.search).has('flat') && h
           gF=smoothstep(8.,30.,t);
           vec3 p=ro+rd*t;float dt=.01+t*mix(.025,.04,gF),dn,dl;float d=dens(p,dn);
           if(d>0.){
-            float Tl=exp(-uShade*(dens(p+L*.06,dl)*1.2+dens(p+L*.18,dl)*2.2+dens(p+L*.45,dl)*3.4));   // 달빛이 다른 구름 덩이에 가려진 정도
+            float Tl=exp(-uShade*1.35*(dens(p+L*.06,dl)*1.2+dens(p+L*.18,dl)*2.2+dens(p+L*.45,dl)*3.4));   // 1.35: 덩이 사이 골이 더 깊게 그늘짐(고르게 회색이던 것을 입체로)   // 달빛이 다른 구름 덩이에 가려진 정도
             float hf=clamp((p.y-(uY-.1))/.5,0.,1.),near=exp(-dot(p.xz-uWell,p.xz-uWell)/1.2);
-            vec3 col=vec3(.66,.76,1.)*uMoon*Tl*(.3+1.5*ph)*(1.-.45*exp(-d*3.))
-              +vec3(.04,.06,.12)*uAmb*(.35+.65*hf)
+            vec3 col=vec3(.74,.77,.86)*uMoon*Tl*(.25+1.8*ph)*(1.-.55*exp(-d*3.))
+              +vec3(.028,.034,.05)*uAmb*(.35+.65*hf)
               +vec3(1.,.55,.22)*(dn*dn*(.12+.5*near)+.1*near*(1.-hf));              // 아래에서 올라오는 따뜻한 빛
-            col=mix(col,vec3(.035,.05,.10),1.-exp(-t*.045));                        // 먼 곳은 지평선 색으로(표면 구름과 같은 값)
+            col=mix(col,vec3(.03,.038,.055),1.-exp(-t*.045));                       // 먼 곳은 지평선 색으로
             float a=(1.-exp(-d*uDen*dt))*(1.-smoothstep(20.,38.,t));
             C+=T*a*col;T*=1.-a;
           }else dt*=1.8;
@@ -1053,7 +1055,9 @@ const jarMats = new Set(); J.g.traverse((o) => { if (o.material) [].concat(o.mat
 const disObjs = [], clones = new Map();
 function patchDis(m) {
   if (m.userData.dis) return m; m.userData.dis = true;
-  m.onBeforeCompile = (sh) => {
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey?.() ?? '';   // 가게 쪽 셰이더 손질(손때 등)이 있으면 먼저 하고 그 위에 녹는 경계를 얹음
+  m.onBeforeCompile = (sh, r) => {
+    prev?.call(m, sh, r);
     if (!sh.fragmentShader.includes('#include <dithering_fragment>')) return;
     Object.assign(sh.uniforms, disU);
     sh.vertexShader = 'varying vec3 vDisW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -1065,7 +1069,7 @@ function patchDis(m) {
     sh.fragmentShader = DIS_FN + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
       if(uDisR>0.){float e=length(vDisW-uDisC)-uDisR+disN(vDisW*2.5)*.9;if(e<0.)discard;gl_FragColor.rgb+=uDisCol*exp(-e*e/.01)*2.5;}`);   // 녹는 경계가 빛남
   };
-  m.customProgramCacheKey = () => 'mori-dis';
+  m.customProgramCacheKey = () => 'mori-dis' + prevKey;
   m.needsUpdate = true;
   return m;
 }

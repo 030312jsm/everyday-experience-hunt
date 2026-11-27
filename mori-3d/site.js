@@ -39,6 +39,7 @@ function openLink(n) {
 }
 
 function render(n, ev) {
+  if (touching) return;   // 촉감 화면으로 넘어가면 가게 안내판(단계·목록·문구)은 이미 없음
   if (ev === 'scan') { show('병을 읽는 중', S.getKind(), false); open.hidden = true; if (n === 6) jarButtons(S.swap); else choices.innerHTML = ''; return; }
   if (ev === 'known') { show('인식됨', S.getKind(), true); if (n === 6) jarButtons(S.swap); openLink(n); return; }
   if (ev === 'press') { hint.hidden = true; return; }
@@ -61,7 +62,7 @@ function render(n, ev) {
 const pad = (n) => String(n).padStart(2, '0');
 // 받침 위 병의 감각 문구를 병 양옆으로 나눠 둠(Odyssee 참고): 가운데에서 가장 가까운 띄어쓰기에서 자름
 function showPick(on) {
-  const L = $('#senseL'), R = $('#senseR');
+  const L = $('#senseL'), R = $('#senseR'); if (!L) return;   // 촉감 화면으로 바뀐 뒤에는 이 칸이 없음
   L.hidden = R.hidden = !on;
   if (!on) return;
   const K = S.KINDS[S.getKind()], w = K.sense.split(' ');

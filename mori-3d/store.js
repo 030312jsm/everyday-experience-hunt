@@ -6,11 +6,13 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = (s) => document.querySelector(s);
+const X = { lmI: 1.5, lmMats: [] };   // 다른 파일(touch/)과 조율용 손잡이. 아래쪽에서 나머지를 채움
 const canvas = $('#gl');
 const mobile = matchMedia('(max-width: 760px)').matches;
 
@@ -40,24 +42,32 @@ const noAO = [];
   ssao.restoreVisibility = () => { for (const o of noAO) o.visible = o.userData.aoV; rv(); };
 }
 composer.addPass(renderPass); composer.addPass(ssao);                 // SSAO는 앞 패스가 그린 화면 위에 그늘을 곱함
+// 얕은 초점(사진처럼 보는 곳 앞뒤가 흐려짐). 가까이 볼 때(병 고르기, 기계 앞)만 켬: 장면 깊이를 한 번 더 그리므로 먼 장면에서는 끔
+const bokeh = new BokehPass(scene, camera, { focus: 1, aperture: 0.009, maxblur: 0.0055 });
+composer.addPass(bokeh);
+let dofOn = true;
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.45, 0.5, 0.9);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 // 렌즈: 가장자리가 살짝 어두워지고(비네트), 아주 옅은 필름 알갱이가 흐름
 const lens = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uT: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uCool: { value: 1 } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `uniform sampler2D tDiffuse;uniform float uT;varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse;uniform float uT,uCool;varying vec2 vUv;
     float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
     void main(){vec4 c=texture2D(tDiffuse,vUv);vec2 d=vUv-.5;c.rgb*=1.-.32*smoothstep(.25,.85,dot(d,d)*2.2);
       vec2 o=d*dot(d,d)*.012;float vg=1.-.32*smoothstep(.25,.85,dot(d,d)*2.2);c.r=texture2D(tDiffuse,vUv+o).r*vg;c.b=texture2D(tDiffuse,vUv-o).b*vg;   // 화면 가장자리의 옅은 색 번짐(렌즈)
       float l=dot(c.rgb,vec3(.299,.587,.114));
-      c.rgb=mix(c.rgb*vec3(.94,.99,1.08),c.rgb*vec3(1.05,1.,.93),smoothstep(.06,.55,l));   // 그늘은 차갑게, 밝은 곳은 따뜻하게
+      c.rgb=mix(c.rgb*mix(vec3(1.),vec3(.94,.99,1.08),uCool),c.rgb*vec3(1.05,1.,.93),smoothstep(.06,.55,l));   // 그늘은 차갑게, 밝은 곳은 따뜻하게
       c.rgb=mix(vec3(l),c.rgb,1.06);
-      c.rgb+=(h(vUv*vec2(1733.,977.)+fract(uT)*91.)-.5)*.022;gl_FragColor=c;}`,
+      c.rgb=c.rgb/(1.+max(c.rgb-.8,0.)*.9);   // 밝은 곳은 필름처럼 부드럽게 눌림(하얗게 날아가지 않게)
+      c.rgb=c.rgb*.965+vec3(.02,.018,.016);   // 가장 어두운 곳도 완전한 검정이 아니라 살짝 뜬 검정(필름 인화)
+      float g=.034*(1.-clamp(abs(l-.42)*1.6,0.,.7));   // 입자는 중간 밝기에서 가장 많이
+      c.rgb+=(h(vUv*vec2(1733.,977.)+fract(uT)*91.)-.5)*g;gl_FragColor=c;}`,
 });
 composer.addPass(lens);
-function setAO(on) { ssao.enabled = on; }
+let skyMode = false;
+function setAO(on) { ssao.enabled = on; skyMode = !on; lens.uniforms.uCool.value = on ? 1 : 0.25; }   // 그늘(SSAO)은 가게 안에서만. 촉감 풍경은 달빛이 이미 푸르러서 그늘에 파란 기를 더하지 않음
 
 // ---------- 재질 ----------
 function canvasTex(w, h, draw, repeat) {
@@ -214,6 +224,12 @@ scene.add(spillWin, spillDoor);
 const sconce = new THREE.PointLight(0xffb070, 6, 6, 2);
 sconce.position.set((D.x0 + D.x1) / 2, 3.35, ROOM.z1 + 0.6);
 scene.add(sconce);
+// 문 양옆의 황동 벽등: 짙은 겉벽에 위아래로 빛이 번져 고급 상점 입구처럼(2026-11-27)
+for (const x of [D.x0 - 0.38, D.x1 + 0.38]) {
+  keep(mesh(new THREE.BoxGeometry(0.07, 0.34, 0.05), M.brass, x, 1.95, ROOM.z1 + 0.175, false));
+  keep(mesh(new THREE.BoxGeometry(0.035, 0.26, 0.012), M.glow, x, 1.95, ROOM.z1 + 0.2, false));
+  const l = new THREE.PointLight(0xffc488, 1.4, 2.6, 2); l.position.set(x, 1.95, ROOM.z1 + 0.32); scene.add(l);
+}
 // 멀리 있는 거리 불빛
 for (const [x, y, z, s] of [[-9, 3.2, 9, 0.12], [8.5, 3.0, 11, 0.1], [-14, 2.6, 16, 0.14], [12, 2.4, 19, 0.12], [3, 3.4, 22, 0.1]]) {
   keep(mesh(new THREE.SphereGeometry(s, 12, 8), M.glow, x, y, z, false));
@@ -376,7 +392,7 @@ spot.castShadow = true;
 spot.shadow.mapSize.set(1024, 1024);
 spot.shadow.bias = -0.0004;
 scene.add(spot, spot.target);
-scene.add(new THREE.HemisphereLight(0x4a3a2c, 0x120c08, 0.6));
+const hemi = new THREE.HemisphereLight(0x4a3a2c, 0x120c08, 0.3); scene.add(hemi); X.hemi = hemi;   // 구운 간접광이 들어와서 0.6에서 낮춤
 // 천장에서 내려온 작은 등 (창밖에서도 가게 안이 따뜻하게 보이도록)
 for (const [x, z] of [[-1.6, 0.2], [-2.6, -2.2], [1.7, -2.6], [2.6, 0.6]]) {
   mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.9, 6), M.dark, x, ROOM.h - 0.45, z, false);
@@ -433,7 +449,7 @@ const shelfBack = canvasTex(2048, 716, (g, w, h) => {
     g.restore();
   }
 });
-const backMat = new THREE.MeshBasicMaterial({ map: shelfBack, color: new THREE.Color(1.15, 1.0, 0.9) });
+const backMat = new THREE.MeshBasicMaterial({ map: shelfBack, color: new THREE.Color(0.95, 0.82, 0.72) });
 keep(mesh(new THREE.PlaneGeometry(SH.cols * SH.cw, SH.rows * SH.rh), backMat, 0, SH.y0 + (SH.rows * SH.rh) / 2, ROOM.z0 + 0.01, false));
 for (let r = 0; r <= SH.rows; r++) mesh(new THREE.BoxGeometry(SH.cols * SH.cw + 0.03, 0.026, SH.d), M.oak, 0, SH.y0 + r * SH.rh, SH.z, false);
 for (let c = 0; c <= SH.cols; c++) mesh(new THREE.BoxGeometry(0.026, SH.rows * SH.rh, SH.d), M.oak, SH.x0 + c * SH.cw, SH.y0 + (SH.rows * SH.rh) / 2, SH.z, false);
@@ -679,9 +695,9 @@ const BUILD = [
 const PICK_ROW = 3;
 const DISP = new THREE.Vector3(0.2, 0, -4.3), PL_H = 0.96;
 const SPOT = new THREE.Vector3(DISP.x, PL_H, DISP.z);
+const pedStone = new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: 0.42, metalness: 0.05, envMapIntensity: 0.7 });   // 가게 모델을 불러오면 카운터와 같은 검은 대리석을 입힘
 {
-  const stone = new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: 0.42, metalness: 0.05, envMapIntensity: 0.7 });
-  keep(mesh(new THREE.CylinderGeometry(0.15, 0.16, PL_H, 64), stone, DISP.x, PL_H / 2, DISP.z));
+  keep(mesh(new THREE.CylinderGeometry(0.15, 0.16, PL_H, 64), pedStone, DISP.x, PL_H / 2, DISP.z));
   const sp = new THREE.SpotLight(0xfff3e4, 7, 3.2, 0.26, 1, 2);
   sp.position.set(DISP.x - 0.25, ROOM.h - 0.4, DISP.z + 0.9); sp.target.position.copy(SPOT);
   scene.add(sp, sp.target);
@@ -720,7 +736,7 @@ let kind = 1;
 // 빛, 간판 글씨, 포스터, 선반 뒤 불빛, 홈 표면, 꼬리표는 위의 코드 것을 그대로 씀. 구름 내용물은 코드 덩이가 더 나아서 유지
 {
   const load = (f) => new GLTFLoader().loadAsync(new URL(`assets/models/${f}`, import.meta.url).href).then((g) => { g.scene.updateMatrixWorld(true); return g.scene; });
-  const [shop, jarM, cont] = await Promise.all(['shop.glb', 'jar.glb', 'contents.glb'].map(load));
+  const [shop, jarM, cont] = await Promise.all(['shop_lm.glb', 'jar.glb', 'contents.glb'].map(load));   // shop_lm.glb = shop.glb + 빛 굽기용 두 번째 UV(model/bake)
   const glowUp = (m) => { if (m.emissive && m.emissive.getHex()) m.emissiveIntensity = Math.max(m.emissiveIntensity, 2.2); };   // 블룸이 잡히도록 전구·문틈을 밝게
   legacy.forEach((m) => { if (!m.userData.keep) m.visible = false; });
   door.children.forEach((m) => { m.visible = false; });
@@ -729,20 +745,60 @@ let kind = 1;
   shop.traverse((o) => {
     if (!o.isMesh) return; o.castShadow = !o.material.transparent && !o.material.emissive?.getHex(); o.receiveShadow = true; glowUp(o.material);
     let p = o, out = false; while (p && p !== shop) { if (OUT.includes(p.name)) out = true; p = p.parent; }
-    o.material.envMapIntensity = out ? 0.06 : 0.35;
+    o.material.envMapIntensity = out ? 0.06 : 0.2;   // 구운 간접광이 들어와서 0.35에서 낮춤
     let wet = false; for (let q = o; q && q !== shop; q = q.parent) if (q.name === 'street' || q.name === 'curb') wet = true;
     if (wet) o.material.roughness = Math.min(o.material.roughness, 0.4);               // 비 온 뒤 젖은 보도: 불빛이 길게 번들거림
   });
   // 건물 겉면에 실제 재질 사진(Fab Quixel Megascans)을 실제 크기로 입힘. 재질 이름으로 고르고, 좌표는 면이 향한 쪽에 맞춰 실제 위치(m)에서 다시 계산
   // 겉벽·건너편 건물 = 오래된 벽돌(사진 한 장 1m), 실내 벽 = 회벽(2m), 길 = 아스팔트(2m), 연석·창대·기둥 받침 = 콘크리트 보도(2m)
-  const SKIN = { 'Umbrian earth render': ['brick', 1, 0.75, 1], 'Lime and chalk': ['plaster', 2, 1, 1], 'Wet aggregate': ['asphalt', 2, 0.8, 0.55], 'Blue limestone': ['pave', 2, 0.85, 0.8] };
+  // 2026-11-27 고급스럽게: 겉벽은 짙은 석재 판, 실내 벽은 짙은 석회 미장, 나무는 월넛 무늬목, 마루는 헤링본, 카운터 윗면은 트래버틴, 의자 방석은 가죽(Poly Haven CC0 사진)
+  const SKIN = { 'Umbrian earth render': ['dplaster', 1.5, 0.2, 0.85], 'Lime and chalk': ['walnut', 1.2, 0.2, 0.4], 'Wet aggregate': ['asphalt', 2, 0.8, 0.55], 'Blue limestone': ['pave', 2, 0.85, 0.8], 'Smoked oak': ['walnut', 1, 0.2, 0.45] };
   const skinned = new Set(), vv = new THREE.Vector3(), nn = new THREE.Vector3(), nm = new THREE.Matrix3();
   // 마루: 문·천장과 같은 재질(Smoked oak)을 함께 쓰고 있어, 바닥만 재질을 복제해 나무 마루 사진(2m)을 입힘
   shop.getObjectByName('room_floor')?.traverse((o) => { if (o.isMesh && o.material.name === 'Smoked oak') { o.material = o.material.clone(); o.material.name = 'Floor boards'; } });
-  SKIN['Floor boards'] = ['floor', 2, 0.8, 0.75];
+  SKIN['Floor boards'] = ['herring', 3.4, 0.32, 0.28];
   // 문짝도 같은 이유로 재질을 복제해 나무 판재 사진을 입힘(짙게, 판이 더 좁아 보이게 1.4m 타일)
   shop.getObjectByName('door')?.traverse((o) => { if (o.isMesh && o.material.name === 'Smoked oak') { o.material = o.material.clone(); o.material.name = 'Door boards'; } });
-  SKIN['Door boards'] = ['floor', 1.4, 0.5, 0.7];
+  SKIN['Door boards'] = ['walnut', 1, 0.26, 0.4];
+  // 카운터 윗면은 윤나는 트래버틴, 카운터 살·선반·벽 아랫단은 월넛 무늬목
+  SKIN['Basalt and shell terrazzo'] = ['nero', 2.4, 1.0, 0.12];   // 흰 결이 흐르는 검은 대리석(ambientCG Marble016, CC0) 한 장
+  SKIN['Quarter sawn oak'] = ['walnut', 1, 0.42, 0.42];
+  // 의자 방석은 같은 나무 재질을 쓰고 있어 복제해 가죽을 입힘
+  // 의자 다리도 검은 쇠 대신 황동으로
+  let leather, stoolBrass;
+  for (let i = 0; i < 6; i++) shop.getObjectByName('stool_' + i)?.traverse((o) => {
+    if (!o.isMesh) return;
+    if (o.material.name === 'Quarter sawn oak') o.material = leather ??= Object.assign(o.material.clone(), { name: 'Stool leather' });
+    else if (o.material.name === 'Blackened steel') o.material = stoolBrass ??= Object.assign(o.material.clone(), { name: 'Aged brass' });
+  });
+  // 갓 달린 헛간 등 대신 가는 황동 줄에 매단 유백 유리 구(호텔 바처럼)
+  for (let i = 0; i < 4; i++) {
+    const p = shop.getObjectByName('pendant_' + i); if (!p) continue;
+    const b = new THREE.Box3().setFromObject(p), c = b.getCenter(new THREE.Vector3()); p.visible = false;
+    const y = b.min.y + 0.05;
+    keep(mesh(new THREE.SphereGeometry(0.1, 32, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.8, 0.58).multiplyScalar(1.5) }), c.x, y, c.z, false));
+    keep(mesh(new THREE.CylinderGeometry(0.003, 0.003, ROOM.h - y - 0.1, 6), M.brass, c.x, (ROOM.h + y + 0.1) / 2, c.z, false));
+    keep(mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.04, 24), M.brass, c.x, y + 0.11, c.z, false));
+  }
+  SKIN['Stool leather'] = ['leather', 0.4, 0.75, 0.5];
+  // 병 선반의 칸막이는 벽 아랫단보다 짙게(밝은 칸막이가 촘촘하면 수납장처럼 보임)
+  { let dark; shop.getObjectByName('shelf')?.traverse((o) => { if (o.isMesh && o.material.name === 'Quarter sawn oak') o.material = dark ??= Object.assign(o.material.clone(), { name: 'Shelf walnut' }); }); }
+  SKIN['Shelf walnut'] = ['walnut', 1, 0.24, 0.38];
+  let innerPanel;
+  // 정면 벽의 안쪽 면도 바깥 석재가 그대로 보여서, 창·문 구멍을 낸 월넛 판을 안쪽에 한 겹 댐(좌표를 x로 뒤집어 만들고 y축으로 돌려 안쪽을 보게)
+  {
+    const s = new THREE.Shape(), hole = (x0, x1, y0, y1) => { const h = new THREE.Path(); h.moveTo(-x0, y0); h.lineTo(-x0, y1); h.lineTo(-x1, y1); h.lineTo(-x1, y0); h.lineTo(-x0, y0); return h; };
+    s.moveTo(-ROOM.x1, 0); s.lineTo(-ROOM.x0, 0); s.lineTo(-ROOM.x0, ROOM.h); s.lineTo(-ROOM.x1, ROOM.h); s.lineTo(-ROOM.x1, 0);
+    s.holes.push(hole(W.x0, W.x1, W.y0, W.y1), hole(D.x0, D.x1, 0, D.y1));
+    const g = new THREE.ShapeGeometry(s), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1.2, uv.getY(i) / 1.2);
+    let wall; shop.getObjectByName('room_walls')?.traverse((o) => { if (o.isMesh && o.material.name === 'Lime and chalk') wall = o.material; });
+    if (wall) { innerPanel = keep(mesh(g, wall, 0, 0, ROOM.z1 - 0.155, false)); innerPanel.rotation.y = Math.PI; }
+  }
+  // 카운터 가운데 둥근 판도 나무 대신 윗면과 같은 대리석
+  { let top; shop.getObjectByName('counter')?.traverse((o) => { if (o.isMesh && o.material.name === 'Basalt and shell terrazzo') top = o.material; });
+    if (top) shop.getObjectByName('counter_center')?.traverse((o) => { if (o.isMesh) o.material = top; }); }
+  // 황동은 닦아 둔 것처럼 밝고 매끈하게(어둡게 녹슨 황동은 낡아 보임)
+  shop.traverse((o) => { if (o.isMesh && o.material.name === 'Aged brass') Object.assign(o.material, { roughness: 0.24, metalness: 1, envMapIntensity: 0.9 }).color.setRGB(0.78, 0.55, 0.28); });
   const glassM = shop.getObjectByName('window_glass')?.getObjectByProperty('isMesh', true)?.material ?? shop.getObjectByName('window_glass')?.material;
   if (glassM) { glassM.roughness = 0.04; glassM.metalness = 0; glassM.envMapIntensity = 0.5; }   // 창유리에 실내 불빛이 은은하게 비침
   shop.traverse((o) => { if (o.isMesh && (o.material.transparent || o.material.emissive?.getHex())) noAO.push(o); });   // 유리와 스스로 빛나는 면은 그늘 계산에서 뺌
@@ -760,23 +816,79 @@ let kind = 1;
     const m = o.material; if (skinned.has(m)) return; skinned.add(m);
     m.map = surfT(`${k}_b.jpg`); m.normalMap = surfT(`${k}_n.jpg`, false); m.roughnessMap = surfT(`${k}_r.jpg`, false);
     m.color.setScalar(tint); m.roughness = rough; m.metalness = 0; m.normalScale.setScalar(k === 'brick' ? 1.8 : k === 'floor' ? 1.3 : 1.1); m.needsUpdate = true;   // 벽돌 줄눈과 마루 이음매가 빛에 도드라지게
+    if (k === 'nero') { for (const t of ['map', 'normalMap', 'roughnessMap']) { pedStone[t] = m[t].clone(); pedStone[t].repeat.set(0.4, 0.4); } Object.assign(pedStone, { roughness: rough, metalness: 0 }).color.setScalar(tint); pedStone.needsUpdate = true; }
   });
-  // 가게 앞 소품(Fab Quixel Megascans 실물 스캔): 문 옆 보도에 나무 통·상자·토분을 놓아 사람이 쓰는 가게처럼
+  // 손때: 넓은 면에 아주 낮은 주파수의 얼룩을 곱해 같은 사진이 반복되는 티를 깨고, 바닥에서 50cm 안쪽은 살짝 어둡게(발길·먼지)
   {
-    const ps = await Promise.all(['prop_barrel.glb', 'prop_crate.glb', 'prop_pot.glb'].map((f) => new GLTFLoader().loadAsync(new URL(`assets/fab/${f}`, import.meta.url).href).catch(() => null)));
+    const GRIME = `float gH(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+      float gN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(mix(gH(i),gH(i+vec3(1,0,0)),f.x),mix(gH(i+vec3(0,1,0)),gH(i+vec3(1,1,0)),f.x),f.y),mix(mix(gH(i+vec3(0,0,1)),gH(i+vec3(1,0,1)),f.x),mix(gH(i+vec3(0,1,1)),gH(i+vec3(1,1,1)),f.x),f.y),f.z);}
+`;
+    const PUD = new Set(['Wet aggregate', 'Blue limestone']);   // 물웅덩이가 고이는 재질: 길, 연석·보도
+    const grime = (m) => {
+      if (m.transparent || m.emissive?.getHex() || m.userData.grime) return; m.userData.grime = true;
+      m.onBeforeCompile = (sh) => {
+        sh.vertexShader = `varying vec3 vGW;
+` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+ vGW=(modelMatrix*vec4(transformed,1.)).xyz;`);
+        sh.fragmentShader = `varying vec3 vGW;
+` + GRIME + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          float gn=gN(vGW*.8)*.6+gN(vGW*2.7)*.4;
+          diffuseColor.rgb*=mix(.8,1.06,gn)*mix(.74,1.,smoothstep(.02,.5,vGW.y));
+          float pd=${PUD.has(m.name) ? 'smoothstep(.56,.66,gN(vGW*.45)*.8+gN(vGW*2.3)*.2)' : '0.'};   // 길 위 물웅덩이
+          diffuseColor.rgb*=1.-.5*pd;`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor=mix(roughnessFactor,.03,pd);`);
+      };
+      m.customProgramCacheKey = () => 'mori-grime' + (PUD.has(m.name) ? '-pud' : '');
+    };
+    const DIRTY = new Set(['Umbrian earth render', 'Wet aggregate', 'Blue limestone', 'Oxidised bottle green', 'Iron rich earthenware']);   // 손때는 바깥에만(고급 실내는 깨끗하게)
+    shop.traverse((o) => { if (o.isMesh && DIRTY.has(o.material.name)) grime(o.material); });
+  }
+  // 가게 앞 소품(Fab Quixel Megascans 실물 스캔): 문 옆 보도의 토분과 고사리
+  {
+    const pot = await new GLTFLoader().loadAsync(new URL('assets/fab/prop_pot.glb', import.meta.url).href).catch(() => null);
     const put = (g, x, z, size, ry, y = 0.12) => {                                                    // y 기본값은 연석 높이
       if (!g) return; const o = g.scene.clone(true), b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), w = new THREE.Group();
       o.position.set(-c.x, -b.min.y, -c.z); w.add(o); w.scale.setScalar(size / Math.max(s.x, s.y, s.z)); w.rotation.y = ry; w.position.set(x, y, z);
       w.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.material.envMapIntensity = 0.06; } }); scene.add(w);
     };
     const zf = ROOM.z1 + 0.15;                                                                       // 겉벽 앞면
-    put(ps[0], 2.75, zf + 0.42, 0.85, 0.7); put(ps[1], 2.15, zf + 0.36, 0.5, 0.25); put(ps[1], 2.2, zf + 0.38, 0.36, 1.1);   // 통 하나, 상자 둘(작은 것은 아래에서 따로 올림)
-    scene.children[scene.children.length - 1].position.y = 0.12 + 0.5 * 0.62;                        // 작은 상자를 큰 상자 위에 얹음
-    put(ps[2], 0.05, zf + 0.3, 0.42, 0); put(ps[2], -0.35, zf + 0.34, 0.3, 2);                         // 문 왼쪽에 토분 둘
-    // 가게 안: 창가 구석과 문 안쪽 오른쪽 구석에 통·상자·토분(통로와 카운터 둘레는 비워 둠)
-    put(ps[0], -4.35, 3.2, 0.85, 2.1, 0); put(ps[1], -3.7, 3.35, 0.5, 0.6, 0); put(ps[2], -3.72, 3.33, 0.3, 1, 0.31);
-    put(ps[0], 4.3, 3.2, 0.85, 0.4, 0); put(ps[0], 4.35, 2.4, 0.85, 1.7, 0); put(ps[1], 3.65, 3.4, 0.5, 1.2, 0);
+    // 나무 통·상자는 낡은 창고 같아서 2026-11-27 고급스럽게 바꾸며 뺌. 화분만 문 양옆에 둠
+    put(pot, 0.05, zf + 0.3, 0.42, 0); put(pot, -0.35, zf + 0.34, 0.3, 2);                         // 문 왼쪽에 토분 둘
+    put(pot, 1.9, zf + 0.3, 0.42, 1.3);                                                             // 문 오른쪽 토분
+    // 화분에 심은 고사리(Megascans 실물 스캔): 문 옆 토분 둘, 창가 안쪽 바닥에 큰 화분 둘(길에서 창 너머로 보임)
+    const fern = await new GLTFLoader().loadAsync(new URL('assets/fab/fern/fern.gltf', import.meta.url).href).catch(() => null);
+    const fs = fern ? ['SM_rmAsg_VarA', 'SM_rmAsg_VarB', 'SM_rmAsg_VarC', 'SM_rmAsg_VarD'].map((n) => fern.scene.getObjectByName(n)).filter(Boolean) : [];
+    const plant = (i, x, y, z, size, ry) => { if (!fs.length) return; const f = fs[i % fs.length].clone(true); f.position.set(0, 0, 0); f.rotation.set(0, 0, 0); f.scale.set(1, 1, 1); put({ scene: f }, x, z, size, ry, y); };
+    plant(0, 0.05, 0.12 + 0.3, zf + 0.3, 0.5, 0.4); plant(1, -0.35, 0.12 + 0.22, zf + 0.34, 0.38, 2.2); plant(2, 1.9, 0.12 + 0.3, zf + 0.3, 0.5, 1.6);
+    put(pot, -3.1, 3.55, 0.5, 0.3, 0); plant(2, -3.1, 0.42, 3.55, 0.7, 1.1);
+    put(pot, -1.4, 3.6, 0.44, 1.9, 0); plant(3, -1.4, 0.37, 3.6, 0.6, 2.7);
   }
+  // 카운터 몇 자리에 마시다 둔 유리잔과 펠트 받침(손님이 다녀간 흔적). 0번 자리(체험하는 자리)는 비움
+  {
+    const glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.2, depthWrite: false });
+    const drink = new THREE.MeshStandardMaterial({ color: 0x7a3d0e, transparent: true, opacity: 0.72, roughness: 0.1, emissive: 0x3a1804, emissiveIntensity: 0.4 });
+    const felt = new THREE.MeshStandardMaterial({ color: 0x2b2420, roughness: 1 });
+    const cup = new THREE.LatheGeometry([[0, 0], [0.031, 0], [0.034, 0.004], [0.036, 0.095], [0.034, 0.095], [0.032, 0.008], [0, 0.008]].map(([x, y]) => new THREE.Vector2(x, y)), 40);
+    for (const [i, da, fill] of [[1, 0.32, 0.45], [2, -0.3, 0], [4, 0.28, 0.6], [5, -0.34, 0.3]]) {
+      const c = polar(seatAng(i) + da, R_WELL + 0.02, TOP + 0.001);
+      keep(mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.004, 32), felt, c.x, c.y + 0.002, c.z, false));
+      const g = keep(mesh(cup, glass, c.x, c.y + 0.004, c.z, false)); noAO.push(g);
+      if (fill) { const d = keep(mesh(new THREE.CylinderGeometry(0.031, 0.03, 0.09 * fill, 32), drink, c.x, c.y + 0.012 + 0.045 * fill, c.z, false)); noAO.push(d); }
+    }
+  }
+  // 블렌더 Cycles로 구운 간접광(벽·바닥에서 튕겨 퍼지는 빛)과 구석 그늘을 두 번째 UV(uv1)로 붙임. 굽는 법은 model/bake/README.md
+  // 구운 빛이 바닥 밝기를 맡으므로, 고르게 밝히던 반사 조명(env)과 하늘빛(hemi)은 실내에서 낮춤
+  {
+    const tl = new THREE.TextureLoader(), lt = (f, srgb) => { const t = tl.load(new URL(`assets/models/${f}`, import.meta.url).href); t.flipY = false; t.channel = 1; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const LM = lt('shop_lm.webp', true), AO = lt('shop_ao.webp', false), done = new Set();
+    shop.traverse((o) => {
+      if (!o.isMesh || !o.geometry.attributes.uv1 || done.has(o.material)) return; done.add(o.material);
+      Object.assign(o.material, { lightMap: LM, lightMapIntensity: X.lmI, aoMap: AO, aoMapIntensity: 0.85 }); o.material.needsUpdate = true;
+      X.lmMats.push(o.material);
+    });
+  }
+  if (innerPanel) innerPanel.material = Object.assign(innerPanel.material.clone(), { lightMap: null, aoMap: null });   // 구운 빛용 두 번째 UV가 없는 판이라 구운 빛은 빼고 씀
   const glbDoor = shop.getObjectByName('door');
   glbDoor.position.set(0, 0, 0); door.add(glbDoor);                                  // 문 원점이 경첩이라 코드의 문 축에 그대로 꽂음
   scene.add(shop);
@@ -1089,11 +1201,15 @@ function update(dt) {
   const drift = mode === 'hero' ? Math.sin(time * 0.12) * 0.25 : 0;
   camera.position.copy(cam.p).add(V(pointer.x * sway + drift + Math.sin(time * 0.6) * 0.004, -pointer.y * sway * 0.4 + Math.sin(time * 0.9 + 1) * 0.003, 0));   // 손에 든 카메라처럼 아주 작은 숨결
   camera.lookAt(cam.t);
+  const fd = camera.position.distanceTo(cam.t);
+  bokeh.enabled = dofOn && fd < (skyMode ? 12 : 1.8); bokeh.uniforms.focus.value = fd;   // 늘 카메라가 바라보는 곳에 초점. 촉감 풍경에서도 손이 닿는 바닥만 또렷하고 먼 곳은 흐리게
+  bokeh.uniforms.aperture.value = skyMode ? 0.0045 : 0.009; bokeh.uniforms.maxblur.value = skyMode ? 0.0045 : 0.0055;
   for (const f of X.hooks) f(dt, time);
 }
 // ---------- 다른 페이지(touch/)가 이 장면 위에 덧붙일 때 쓰는 손잡이 ----------
 // 병 k를 받침에 올려 둔 상태로 바로 맞춤 (애니메이션 없음)
 export function place(k) { stopTweens(); kind = k; step = 3; pickOn = touchOn = false; canvas.classList.remove('touch'); settle(3); }
 // hooks: 매 프레임 끝에 불림 (dt, time). sway: 숫자를 넣으면 포인터에 따른 카메라 흔들림 크기를 덮어씀
-export const X = { scene, camera, renderer, cam, tween, camTo, jars, TOP, GLSL, dockTop, setDock, setAO, ssao, hooks: [], sway: null };
+Object.assign(X, { scene, camera, renderer, cam, tween, camTo, jars, TOP, GLSL, dockTop, setDock, setAO, ssao, hooks: [], sway: null });
+export { X };
 frame();
