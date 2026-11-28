@@ -74,7 +74,6 @@ main a,main button{pointer-events:auto}
 #hint{margin-top:10px;font-size:12px;letter-spacing:.04em;color:var(--cream2)}
 #count{display:none}
 #steps{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}   /* 읽기 프로그램용 단계 목록(화면에는 안 보임) */
-#tip{position:fixed;z-index:6;pointer-events:none;padding:6px 12px;background:rgba(8,6,5,.82);font-family:var(--serif);font-size:13px;transform:translate(14px,-120%)}
 
 @media (max-width:760px){
   #bar{padding:14px 16px;flex-wrap:wrap;row-gap:6px}#bar nav{order:3;flex:0 0 100%;justify-content:center;flex-wrap:wrap;gap:0 12px}#bar .mark{order:1}#mute{order:2}

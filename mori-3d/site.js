@@ -3,7 +3,7 @@ import * as S from './store.js';
 
 const $ = (s) => document.querySelector(s);
 const hero = $('#hero'), store = $('#store'), stepsEl = $('#steps'), cap = $('#cap'), choices = $('#choices');
-const readout = $('#readout'), hint = $('#hint'), tip = $('#tip'), open = $('#open');
+const readout = $('#readout'), hint = $('#hint'), open = $('#open');
 const prev = $('#tprev'), next = $('#tnext');
 const LAST = S.STEPS.length - 1;
 const NAME = { 1: 'wave', 2: 'blanket', 3: 'cloud', 4: 'moss', 5: 'pool' }, KOF = { wave: 1, blanket: 2, cloud: 3, moss: 4, pool: 5 };   // 촉감 풍경이 있는 병(다섯 병 모두)
@@ -66,12 +66,7 @@ function showPick(on) {
   if (on) show(`No. ${S.KINDS[S.getKind()].no}`, S.getKind(), true);
 }
 function side(b, no, label) { b.disabled = !label; b.querySelector('i').textContent = no || ''; b.querySelector('span').textContent = label || ''; }
-function hover(k, x, y) {
-  if (!k) { tip.hidden = true; return; }
-  tip.hidden = false; tip.textContent = S.KINDS[k].name;
-  tip.style.left = x + 'px'; tip.style.top = y + 'px';
-}
-S.bind(render, hover);
+S.bind(render);   // 병에 마우스를 올려도 이름표는 띄우지 않음(2026-11-28)
 S.setActive(true);
 
 // ── 병 열기: 다른 페이지로 넘어가지 않고, 지금 보던 가게 장면에서 그대로 촉감 체험(touch/touch.js)으로 이어짐 ──
@@ -89,7 +84,6 @@ async function startTouch(k, smooth) {
     + '</nav><button id="mute" type="button" aria-pressed="false">소리 끄기</button></header>';
   document.querySelector('main').innerHTML = '<div id="copy"><p class="kicker"></p><h1></h1><p id="sense"></p></div>'
     + '<p id="hint" role="status">기계가 병을 읽고 있어요</p><button id="uncork" type="button" class="sr">이 병의 풍경 펼치기</button><button id="again" type="button" hidden>가게로 돌아가기</button>';
-  tip.remove();
   document.querySelector('#gl').insertAdjacentHTML('afterend', '<svg id="drop" width="40" height="40" viewBox="-20 -20 40 40" aria-hidden="true"><path class="halo" d="M0-11C4-5 7-1 7 3A7 7 0 0 1-7 3C-7-1-4-5 0-11Z"/><path class="b" d="M0-11C4-5 7-1 7 3A7 7 0 0 1-7 3C-7-1-4-5 0-11Z"/></svg>');
   document.body.className = 'sealed';
   window.__moriSmooth = smooth;                                                   // 둘러보기에서 넘어오면 카메라가 끊기지 않고 병 앞으로 다가감

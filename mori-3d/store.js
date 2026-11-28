@@ -894,15 +894,18 @@ let kind = 1;
   scene.add(shop);
   sign.position.z = ROOM.z1 + 0.21;                                                   // 간판 바탕판 앞으로 글씨를 띄움
 
-  // 병: 유리·끈은 병 바닥 기준 좌표 그대로, 코르크는 가운데 기준(코드가 0.212 위에 올림)
+  // 병: 유리·끈은 병 바닥 기준 좌표 그대로, 코르크는 0.212 높이 기준(코드가 0.212 위에 올림)
   const part = (n, centered) => {
     const o = jarM.getObjectByName(n), m = o.isMesh ? o : o.getObjectByProperty('isMesh', true);
     const T = m.matrixWorld.clone(); if (centered) T.setPosition(0, 0, 0);
     return { g: m.geometry.clone().applyMatrix4(T), mat: m.material };
   };
+  // jar.glb: Tripo AI로 만든 병(부품별 생성)을 블렌더에서 크기만 맞추고, 코르크·끈에 Megascans 스캔 재질(Cork, Wound Rope · Fab Standard License)을 입힘(2026-11-28)
+  // 선반의 많은 병은 가벼운 _lo, 가까이 보는 다섯 병은 자세한 쪽
   const glass = part('jar_glass'), cork = part('jar_cork', true), twine = part('jar_twine');
+  const gLo = part('jar_glass_lo'), cLo = part('jar_cork_lo', true), tLo = part('jar_twine_lo');
   const mm = new THREE.Matrix4();
-  glassI.geometry = glass.g; corkI.geometry = cork.g; corkI.material = cork.mat; twineI.geometry = twine.g; twineI.material = twine.mat;
+  glassI.geometry = gLo.g; corkI.geometry = cLo.g; corkI.material = cLo.mat; twineI.geometry = tLo.g; twineI.material = tLo.mat;
   for (let i = 0; i < nJar; i++) { glassI.getMatrixAt(i, mm); twineI.setMatrixAt(i, mm); }
   twineI.instanceMatrix.needsUpdate = true;
   for (let k = 1; k <= 5; k++) {
