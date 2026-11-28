@@ -26,7 +26,7 @@ function jarButtons(fn) {
   choices.innerHTML = '';
   for (let k = 1; k <= 5; k++) {
     const b = document.createElement('button');
-    b.type = 'button'; b.innerHTML = `<i>${pad(k)}</i>${S.KINDS[k].name}`;
+    b.type = 'button'; b.innerHTML = `<i>${S.KINDS[k].no}</i>${S.KINDS[k].name}`;
     b.classList.toggle('on', (S.getStep() === 2 || S.getStep() === 6) && k === S.getKind());
     b.onclick = () => fn(k);
     choices.appendChild(b);
@@ -60,16 +60,10 @@ function render(n, ev) {
   side(next, n === LAST ? '01' : pad(n + 2), n === LAST ? '처음으로' : n === 2 ? '이 병으로' : S.STEPS[n + 1].t);   // 오른쪽 가운데: 다음 단계
 }
 const pad = (n) => String(n).padStart(2, '0');
-// 받침 위 병의 감각 문구를 병 양옆으로 나눠 둠(Odyssee 참고): 가운데에서 가장 가까운 띄어쓰기에서 자름
+// 받침 위 병: 번호·이름·감각 문구를 왼쪽 한 칸에 모음(2026-11-28 팀 의견: 병 양옆에 나누지 않기)
 function showPick(on) {
-  const L = $('#senseL'), R = $('#senseR'); if (!L) return;   // 촉감 화면으로 바뀐 뒤에는 이 칸이 없음
-  L.hidden = R.hidden = !on;
-  if (!on) return;
-  const K = S.KINDS[S.getKind()], w = K.sense.split(' ');
-  let cut = 1, best = 1e9;
-  for (let i = 1; i < w.length; i++) { const d = Math.abs(w.slice(0, i).join(' ').length - K.sense.length / 2); if (d < best) { best = d; cut = i; } }
-  L.textContent = w.slice(0, cut).join(' '); R.textContent = w.slice(cut).join(' ');
-  show(`No. ${K.no}`, S.getKind(), false);
+  store.classList.toggle('pick', on);
+  if (on) show(`No. ${S.KINDS[S.getKind()].no}`, S.getKind(), true);
 }
 function side(b, no, label) { b.disabled = !label; b.querySelector('i').textContent = no || ''; b.querySelector('span').textContent = label || ''; }
 function hover(k, x, y) {

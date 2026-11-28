@@ -1171,6 +1171,7 @@ function world(isSky) {
   seaU.uSky.value = veilU.uSky.value = isSky ? 1 : 0;
   if (vol) vol.over.visible = isSky;
   if (drops) drops.pts.visible = isSky;
+  motes.pts.visible = isSky;
   if (fire) fire.visible = isSky;
   if (!isSky) { disU.uDisR.value = -1; disObjs.forEach((o) => { o.visible = true; }); }
 }
@@ -1385,6 +1386,7 @@ canvas.addEventListener('pointermove', (e) => {
   } else if (state === 'open') seaAt(e);
 });
 const lift = (e) => {
+  if (pressed && state === 'open' && press > 0.25) motes.burst(cur, Math.round(BURST * press));   // 떼는 순간 한 줌(모래·물방울은 더 많이)
   if (drops && pressed && state === 'open' && press > 0.3) { drops.spray(cur, Math.round(4 + 8 * press), 1); sfx('drip', { gain: 0.35, rate: 0.85 + Math.random() * 0.4, pan: panAt(cur) }); }   // 눌렀던 이끼가 튀어 오르며 물방울
   pressed = false; body.classList.remove('grabbing');
   if (dragY === null || state !== 'sealed') return;
@@ -1417,6 +1419,103 @@ X.hooks.push((dt) => {
   drop.style.transform = `translate(${D.x - 20}px,${D.y - 23}px) rotate(${D.ang - 45 * D.k}deg) scale(${1 - 0.25 * D.s},${1 + 0.5 * D.s})`;
 });
 addEventListener('resize', () => { if (state === 'sealed') setCam(P_JAR()); else if (state === 'open') setCam(P_SEA()); if (vol) vol.resize(); });
+
+// ── 촉감 알갱이: 손이 닿은 자리에서 그 풍경의 물질이 튀거나 피어오름(2026-11-28: 빛나는 점 → 달빛을 받는 진짜 물질) ──
+// 다섯 풍경 공통 규칙: 손이 지나가거나 누르는 만큼 생기고, 떼는 순간 한 줌. 물질마다 생김새·빛 받는 법·움직임만 다름
+// 종류: 0 모래알(튀었다 떨어져 바닥에 앉음), 1 물방울(튀었다 떨어지면 사라짐), 2 포자, 3 보풀, 4 김
+// g: 아래로 끌림(음수면 천천히 뜸), up: 처음 위로 튀는 빠르기(m/s), sp: 옆으로 퍼짐, hand: 손이 움직인 쪽으로 따라가는 정도, life: 수명(초), size: 지름(m)
+const MAT = [
+  { g: 6, up: [0.3, 0.85], sp: 0.35, hand: 0.35, drag: 0.5, life: 1.7, size: [0.004, 0.008], land: 1 },
+  { g: 6, up: [0.3, 0.8], sp: 0.3, hand: 0.3, drag: 0.4, life: 1.2, size: [0.004, 0.009], land: 0 },
+  { g: -0.02, up: [0.02, 0.06], sp: 0.04, hand: 0.05, drag: 1.5, life: 3.5, size: [0.0025, 0.0045], sway: 0.04 },
+  { g: -0.01, up: [0.015, 0.045], sp: 0.04, hand: 0.08, drag: 1.8, life: 4.5, size: [0.008, 0.016], sway: 0.05 },
+  { g: -0.03, up: [0.05, 0.12], sp: 0.08, hand: 0.25, drag: 1.2, life: 2.4, size: [0.07, 0.12], sway: 0.03 },
+];
+const GRAIN = {   // 풍경별 [종류, 비율, 색 후보]. 색은 물질의 바탕색(물방울은 비치는 물빛)
+  1: [[0, 0.85, [[0.46, 0.36, 0.24], [0.6, 0.5, 0.36], [0.3, 0.24, 0.17]]], [1, 0.15, [[0.5, 0.6, 0.75]]]],   // 파도: 젖은 모래알, 가끔 물방울
+  2: [[3, 1, [[0.92, 0.86, 0.76], [0.84, 0.75, 0.63]]]],                                                     // 이불: 보풀
+  3: [[4, 1, [[0.9, 0.92, 0.97]]]],                                                                          // 구름: 김
+  4: [[1, 0.85, [[0.45, 0.55, 0.4]]], [2, 0.15, [[0.6, 0.66, 0.36]]]],                                         // 이끼: 이슬방울, 가끔 포자
+  5: [[1, 1, [[0.4, 0.5, 0.7]]]],                                                                            // 달그늘: 물방울
+}[KIND];
+const RATE = { 1: 110, 2: 8, 3: 10, 4: 45, 5: 40 }[KIND], BURST = { 1: 24, 2: 4, 3: 6, 4: 10, 5: 20 }[KIND];
+const FILL = { 1: [0, 0, 0], 2: [0.3, 0.15, 0.06], 3: [0.12, 0.06, 0.02], 4: [0, 0, 0], 5: [0, 0, 0] }[KIND];   // 아래에서 받는 따뜻한 빛(이불은 남은 온기, 구름은 아래 호박빛)
+const motes = (() => {
+  const N = 700, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), age = new Float32Array(N).fill(1), seed = new Float32Array(N), vel = new Float32Array(N * 3), life = new Float32Array(N).fill(1);
+  const typ = new Float32Array(N), sz = new Float32Array(N), rest = new Uint8Array(N);
+  const g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k));
+  A('position', pos, 3); A('color', col, 3); A('age', age, 1); A('seed', seed, 1); A('typ', typ, 1); A('sz', sz, 1);
+  const u = { uPx: { value: 800 }, uTime: { value: 0 }, uL: { value: new THREE.Vector3(0.17, 0.115, -0.98).normalize() }, uFill: { value: new THREE.Vector3(...FILL) } };
+  const pts = new THREE.Points(g, new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, vertexColors: true,
+    vertexShader: `uniform float uPx;uniform vec3 uL;attribute float age,seed,typ,sz;varying vec3 vC,vL;varying float vA,vT,vS;
+      void main(){vec4 mv=modelViewMatrix*vec4(position,1.);float a=age;vT=typ;vS=seed;vC=color;
+        vA=step(a,.999)*(typ<1.5?smoothstep(0.,.04,a)*(1.-smoothstep(.75,1.,a)):smoothstep(0.,.15,a)*(1.-smoothstep(.4,1.,a)));   // 모래·물방울은 바로 보이고 끝에서 사라짐, 뜨는 것은 피었다가 흐려짐
+        float s=sz*(typ>3.5?1.+1.6*a:1.),px=s*uPx/-mv.z;                                   // 김은 퍼지며 커짐
+        vA*=clamp(px/1.5,0.,1.);gl_PointSize=max(px,1.5);                                  // 화면에서 너무 작은 알은 크게 그리지 않고 옅게
+        vL=normalize((viewMatrix*vec4(uL,0.)).xyz);gl_Position=projectionMatrix*mv;}`,
+    fragmentShader: `uniform vec3 uFill;uniform float uTime;varying vec3 vC,vL;varying float vA,vT,vS;
+      void main(){vec2 q=gl_PointCoord*2.-1.;q.y=-q.y;float r2=dot(q,q);
+        vec3 moon=vec3(.66,.76,1.)*.9,amb=vec3(.045,.06,.11),I=vec3(0.,0.,-1.);
+        if(vT<.5){                                                                          // 모래알: 모난 알갱이, 달을 등져 가장자리만 은빛
+          float an=atan(q.y,q.x);if(length(q)>.8+.2*sin(an*3.+vS*20.)*sin(an*2.+vS*7.))discard;
+          vec3 n=normalize(vec3(q,sqrt(max(1.-r2,0.))));float d=dot(n,vL)*.5+.5;
+          vec3 c=vC*(amb*2.+moon*d*d*1.2+uFill)+moon*pow(1.-n.z,2.5)*smoothstep(-.2,.7,q.y)*.45   // 뒤에서 오는 달빛에 윗가장자리가 은빛
+            +moon*pow(max(dot(n,normalize(vec3(-.3,.6,.75))),0.),40.)*1.5*step(.6,fract(vS*13.));   // 몇 알은 석영처럼 반짝
+          gl_FragColor=vec4(c,vA);
+        }else if(vT<1.5){                                                                   // 물방울: 몸은 거의 투명, 둘레에 비친 빛과 달빛이 모인 점
+          if(r2>1.)discard;vec3 n=normalize(vec3(q,sqrt(1.-r2)));float fr=pow(1.-n.z,3.);
+          float sp=pow(max(dot(n,normalize(vec3(-.3,.55,.78))),0.),70.)*3.;                // 밤하늘·달무리가 비친 작은 반사점
+          float tr=smoothstep(.1,.85,-q.y)*sqrt(max(1.-r2,0.))*.9;                           // 뒤에서 오는 달빛이 물방울을 지나 아래쪽에 모임
+          vec3 c=vC*(amb*2.+moon*(fr*.9+tr*.7))+moon*sp;
+          gl_FragColor=vec4(c,clamp(.3+fr*.7+sp+tr*.3,0.,1.)*vA);
+        }else if(vT<2.5){                                                                   // 포자: 아주 작고 흐린 알
+          if(r2>1.)discard;float k=1.-r2;gl_FragColor=vec4(vC*(amb*2.+moon*.6),k*.7*vA);
+        }else if(vT<3.5){                                                                   // 보풀: 가늘고 살짝 휜 실오라기, 돌다가 빛을 받는 순간 반짝
+          float an=vS*6.283+uTime*(.3+vS*.6),c=cos(an),s=sin(an);vec2 p=vec2(c*q.x-s*q.y,s*q.x+c*q.y);
+          p.y+=p.x*p.x*(fract(vS*7.)-.5)*.6;float w=.07+.05*fract(vS*3.);
+          float f=smoothstep(w,w*.3,abs(p.y))*smoothstep(1.,.7,abs(p.x));if(f<.01)discard;
+          float gl=.35+1.4*pow(abs(sin(an*2.+1.)),10.);
+          gl_FragColor=vec4(vC*(amb*2.+moon*.35*gl+uFill*(1.+gl)),f*vA);
+        }else{                                                                              // 김: 가장자리가 흐트러진 덩어리, 위는 달빛 아래는 따뜻한 빛
+          float n1=sin(q.x*3.1+vS*17.+uTime*.3)*sin(q.y*2.7-vS*9.+uTime*.2);
+          float k=smoothstep(1.,.1,sqrt(r2)+.25*n1);if(k<.01)discard;float top=q.y*.5+.5;
+          gl_FragColor=vec4(vC*(amb*2.5+moon*(.35+.45*top))+uFill*(1.-top),k*k*.15*vA);
+        }}`,
+  }));
+  pts.frustumCulled = false; pts.visible = false; pts.renderOrder = 5; scene.add(pts);
+  const R = (a) => a[0] + Math.random() * (a[1] - a[0]);
+  let head = 0, acc = 0;
+  const emit = (p, k = 1) => {
+    let x = Math.random(), e = GRAIN[0]; for (const m of GRAIN) { e = m; if ((x -= m[1]) <= 0) break; }
+    const t = e[0], M = MAT[t], i = head; head = (head + 1) % N;
+    const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * Math.max(tU.uRad.value * TR, 0.02);
+    pos.set([p.x + Math.cos(a) * r, p.y + 0.005, p.z + Math.sin(a) * r], i * 3);
+    const c = e[2][Math.floor(Math.random() * e[2].length)], b = 0.85 + Math.random() * 0.3; col.set([c[0] * b, c[1] * b, c[2] * b], i * 3);
+    const sp = M.sp * k, v = tU.uVel.value;
+    vel.set([(Math.random() - 0.5) * sp + v.x * M.hand, R(M.up) * k, (Math.random() - 0.5) * sp + v.y * M.hand], i * 3);
+    age[i] = 0; life[i] = M.life * (0.7 + Math.random() * 0.6); seed[i] = Math.random(); typ[i] = t; sz[i] = R(M.size); rest[i] = 0;
+  };
+  return {
+    pts,
+    burst(p, n, k = 1.4) { for (let j = 0; j < n; j++) emit(p, k); },
+    step(dt, time, on, amt, p) {
+      u.uTime.value = time; u.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+      if (on) { acc += RATE * amt * dt; while (acc >= 1) { emit(p); acc -= 1; } } else acc = 0;
+      for (let i = 0; i < N; i++) {
+        if (age[i] >= 1) continue;
+        age[i] = Math.min(1, age[i] + dt / life[i]);
+        if (rest[i]) continue;                                                                 // 바닥에 앉은 모래알은 그대로 있다가 흐려짐
+        const o = i * 3, M = MAT[typ[i]], dr = 1 - dt * M.drag;
+        vel[o + 1] -= M.g * dt; vel[o] *= dr; vel[o + 2] *= dr;
+        if (M.sway) { vel[o] += Math.sin(time * 0.9 + seed[i] * 30) * M.sway * dt; vel[o + 2] += Math.cos(time * 0.7 + seed[i] * 21) * M.sway * dt; }   // 공기 속에서 천천히 흔들림
+        pos[o] += vel[o] * dt; pos[o + 1] += vel[o + 1] * dt; pos[o + 2] += vel[o + 2] * dt;
+        if (M.g > 0 && pos[o + 1] < SEA_Y) { if (M.land) { pos[o + 1] = SEA_Y; rest[i] = 1; age[i] = Math.max(age[i], 0.55); } else age[i] = 1; }   // 모래는 앉고, 물방울은 떨어지면 사라짐
+      }
+      for (const k of ['position', 'color', 'age', 'seed', 'typ', 'sz']) g.attributes[k].needsUpdate = true;
+    },
+  };
+})();
 
 // ── 매 프레임 ───────────────────────────────────────────────────────
 let corkY = cork0.y;
@@ -1469,6 +1568,7 @@ X.hooks.push((dt, time) => {
     tU.uDecay.value = tU.uDecay.value || 1;
     if (vol && seaU.uSky.value) vol.frame();
     if (drops) drops.step(dt);
+    motes.step(dt, time, on && seaU.uSky.value > 0, Math.min(1, speed / 1.2) * (BLANKET ? 0.4 : 1) + press * 0.8, cur);   // 빨리 쓸수록, 꾹 누를수록 많이(이불은 머물러 누를 때 주로)
   }
   if (!onFloor) speed *= Math.pow(0.9, dt * 60);
   if (pickRT) pickStep(); content.step(dt); props?.step(); spill.flow = content.flow;
