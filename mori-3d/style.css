@@ -13,10 +13,19 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #gl.touch{touch-action:none}
 #real{position:fixed;inset:0;z-index:0;pointer-events:none;background:#08070a;transition:opacity 1s}
 #real.off{opacity:0}
-#real>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#real>img{transition:opacity .3s}
-#real>video{opacity:0;transition:opacity .7s}
-#real>video.on{opacity:1}
+#real .cam,#real .cam>*{position:absolute;inset:0;width:100%;height:100%}
+#real .cam>*{object-fit:cover}
+/* 사진이 멈춰 있지 않게 아주 느린 카메라 움직임(레퍼런스: 방마다 천천히 둘러보는 카메라). 영상·사진이 한 겹 안에 있어 같이 움직이므로 이음매가 안 생김 */
+#real .cam{animation:drift 26s ease-in-out infinite alternate;will-change:transform}
+@keyframes drift{from{transform:scale(1.03) translate(.6%,.4%)}to{transform:scale(1.075) translate(-1%,-.6%)}}
+@media (prefers-reduced-motion:reduce){#real .cam{animation:none}}
+#real .cam>img{transition:opacity .3s}
+#real .cam>video{opacity:0;transition:opacity .7s}
+#real .cam>video.on{opacity:1}
+#real .cam>img.fill{opacity:0;transition:opacity 2.4s ease-in-out}
+#real .cam>img.fill.on{opacity:1}
+#bar .mark,#stage{transition:opacity .6s}
+body.sign #bar .mark,body.sign #stage{opacity:0}
 main{position:fixed;inset:0;z-index:1;pointer-events:none}
 main a,main button{pointer-events:auto}
 /* 고급 구성요소(2026-11-27): 병 하나를 크게(OTTO), 금빛 대신 흰 세리프와 작은 흰 사각 버튼(Banham).
@@ -80,6 +89,28 @@ main a,main button{pointer-events:auto}
 #cap{font-family:var(--serif);font-size:13.5px;line-height:1.85;color:var(--cream2);margin-top:14px}
 #hint{margin-top:10px;font-size:12px;letter-spacing:.04em;color:var(--cream2)}
 #count{display:none}
+/* 장면 위 버튼·떠 있는 카드: 사진 속 물건 자리(문, 병 벽, 병, 기계 홈)에 바로 붙음(레퍼런스: omnyalab 타워 분양 사이트의 층 표시와 유리 카드) */
+#spots{position:absolute;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s}
+#spots.on{opacity:1;visibility:visible}
+#spot{position:absolute;left:var(--x);top:var(--y);width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;pointer-events:auto}
+#spot::before{content:"";position:absolute;inset:16px;border-radius:50%;background:var(--white);box-shadow:0 0 0 5px rgba(244,239,230,.22),0 0 18px rgba(255,214,160,.55)}
+#spot::after{content:"";position:absolute;inset:6px;border-radius:50%;border:1px solid rgba(244,239,230,.7);animation:ping 2.4s ease-out infinite}
+@keyframes ping{from{transform:scale(.55);opacity:.9}to{transform:scale(1.5);opacity:0}}
+#spot span{position:absolute;left:44px;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:12px;letter-spacing:.04em;color:var(--white);background:rgba(14,11,9,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(239,229,212,.18);padding:8px 14px;transition:background .3s}
+#spot:hover span{background:rgba(14,11,9,.8)}
+#spots.flip #spot span{left:auto;right:44px}
+#spots.card #spot span{display:none}
+#tag{display:none;position:absolute;left:calc(var(--x) + var(--dx,52px));top:var(--y);transform:translateY(-50%);width:min(310px,80vw);pointer-events:auto;background:rgba(14,11,9,.58);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(239,229,212,.16);padding:22px 24px 24px}
+#spots.card #tag{display:block}
+#spots.flip #tag{left:auto;right:calc(100% - var(--x) + var(--dx,52px))}
+#tag small{display:block;font-size:11px;letter-spacing:.14em;color:var(--cream2)}
+#tag i{display:block;font-style:normal;font-family:var(--latin);font-size:46px;line-height:1;letter-spacing:.04em;color:var(--white);margin-top:10px}
+#tag b{display:block;font-family:var(--serif);font-weight:400;font-size:18px;line-height:1.45;color:var(--white);margin-top:12px;text-wrap:balance}
+#tag p{font-family:var(--serif);font-size:13.5px;line-height:1.7;color:var(--cream2);margin-top:8px}
+#tag .acts{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:18px}
+#tag .acts .ghost{font-size:12px;letter-spacing:.04em;color:var(--cream2);text-decoration:underline;text-underline-offset:4px}
+#tag .acts .ghost:hover{color:var(--white)}
+#store.tagged #readout,#store.tagged #open{display:none!important}
 #steps{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}   /* 읽기 프로그램용 단계 목록(화면에는 안 보임) */
 
 @media (max-width:760px){
@@ -88,4 +119,6 @@ main a,main button{pointer-events:auto}
   #choices{left:16px;top:140px}
   .side{bottom:16px}#tprev{left:16px}#tnext{right:16px}
   .foot{left:16px;bottom:76px;width:calc(100vw - 32px)}
+  #tag,#spots.flip #tag{left:16px;right:16px;top:auto;bottom:72px;transform:none;width:auto}
+  #store.tagged .foot{display:none}
 }

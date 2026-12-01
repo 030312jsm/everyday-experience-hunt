@@ -43,7 +43,7 @@ function render(n, ev) {
   if (ev === 'scan') { show('병을 읽는 중', S.getKind(), false); open.hidden = true; if (n === 6) jarButtons(S.swap); else choices.innerHTML = ''; return; }
   if (ev === 'known') { show('인식됨', S.getKind(), true); if (n === 6) jarButtons(S.swap); openLink(n); return; }
   if (ev === 'press') { hint.hidden = true; return; }
-  if (ev === 'preview') { jarButtons(S.preview); showPick(true); dip(still(2)); return; }
+  if (ev === 'preview') { jarButtons(S.preview); showPick(true); if (rStep === 2) { dip(still(2)); setSpot(2); } return; }
   realStep(n);
   [...stepsEl.children].forEach((li, i) => li.classList.toggle('on', i === n));
   cap.textContent = S.STEPS[n].d;
@@ -57,18 +57,18 @@ function render(n, ev) {
   hint.textContent = n === 5 ? '홈을 누른 채 움직여 보기' : '병을 바꾼 뒤 다시 만져 보기';
   $('#stepno').textContent = pad(n + 1); $('#steptitle').textContent = S.STEPS[n].t; $('#count').textContent = `${pad(n + 1)} / ${pad(LAST + 1)}`;
   store.classList.toggle('stage', n === 2);                                         // 병을 고를 때는 진열대만 밝게
-  store.classList.toggle('d3', n > 2);                                              // 3D 구간은 앞 실사 사진처럼 가장자리를 어둡게
+  store.classList.toggle('d3', n > REAL_LAST);                                      // 3D 구간은 앞 실사 사진처럼 가장자리를 어둡게
   side(prev, n > 0 && pad(n), n > 0 && S.STEPS[n - 1].t);                          // 왼쪽 가운데: 지난 단계
   side(next, n === LAST ? '01' : pad(n + 2), n === LAST ? '처음으로' : n === 2 ? '이 병으로' : S.STEPS[n + 1].t);   // 오른쪽 가운데: 다음 단계
 }
 const pad = (n) => String(n).padStart(2, '0');
-// ── 실사 장면: 첫 화면·01 문 앞·02 들어선 홀·03 병 고르기는 사진, 한 단계씩 앞으로 갈 때는 영상
-//    (첫 화면→01 문으로 다가가기, 01→02 문 열고 들어가기, 02→03 카운터로 다가가기). 04부터는 3D ──
-// 실제 사진(Unsplash, sq lim, 간판만 mori로 바꿈)에서 Seedance 2.5로 찍은 영상들. 사진은 각 영상의 첫·끝 프레임이라 이음매가 안 보임.
-// 03 병 사진은 카운터 영상 끝 프레임에 병(3D 렌더 참고)을 올려 만든 것 — 병을 바꾸면 사진만 바뀜
-const real = $('#real'), [rImg, ...rVid] = real.children;
-const STILL = ['img/store/front.webp', 'img/store/hall.webp'];
-const still = (n) => n < 2 ? STILL[n] : `img/store/jar_${NAME[S.getKind()]}.webp`;
+// ── 실사 장면(촉감을 느끼기 전까지): 첫 화면·01 문 앞·02 홀·03 병 고르기·04 기계에 올리기·05 인식은 사진,
+//    한 단계씩 앞으로 갈 때는 영상(문으로 다가가기, 문 열고 들어가기, 진열대로 다가가기, 진열대→자리). 06 손을 넣어 느끼기부터 3D ──
+// 이전 한국식 가게 사진(daf2be7)을 첫 장면으로, 원본 3D 녹화를 움직임으로 넣어 Seedance 2.5로 찍음(물품·움직임은 원본, 가게는 한국식 실사).
+// 03~05 사진은 병마다 따로(jar_/seat_/fill_<병>): 영상 끝 장면에서 병 내용물·홈 속만 바꾼 Nano Banana 사진이라 자리가 겹침
+const real = $('#real'), cam = real.querySelector('.cam'), rImg = real.querySelector('img'), rFill = real.querySelector('img.fill'), rVid = [...real.querySelectorAll('video')];
+const REAL_LAST = 4;
+const still = (n) => `img/store/${['front', 'hall', 'jar', 'seat', 'fill'][n]}${n > 1 ? '_' + NAME[S.getKind()] : ''}.webp`;
 let rStep = -1;
 function dip(src) {                                                                // 보이는 사진을 잠깐 어둡게 했다가 바꿈
   if (rImg.getAttribute('src') === src) return;
@@ -76,18 +76,58 @@ function dip(src) {                                                             
 }
 function realStep(n) {
   const from = rStep; rStep = n;
+  document.body.classList.toggle('sign', n === 0);                                 // 문 앞 사진은 간판 mori가 위 가운데에 와서 로고·단계 표시를 잠깐 숨김
   rVid.forEach((v) => { v.onended = null; v.pause(); v.classList.remove('on'); });
-  real.classList.toggle('off', n > 2);
-  if (n > 2) return;
-  const v = n === from + 1 && rVid[n];
-  const done = () => { rImg.src = still(n); v.classList.remove('on'); };
-  if (!v) {                                                                        // 뒤로 오거나 건너뛸 때: 사진만 바꿈(가려져 있었으면 바로, 보이는 중이면 잠깐 어둡게)
-    if (from > 2) rImg.src = still(n); else dip(still(n));
+  real.classList.toggle('off', n > REAL_LAST);
+  if (n !== 4) rFill.classList.remove('on');
+  setSpot(n);
+  if (n > REAL_LAST) return;
+  if (n === 4) {                                                                   // 기계가 병을 읽고 홈이 그 병의 촉감으로 천천히 차오름
+    if (from === 3) { rFill.src = still(4); requestAnimationFrame(() => rFill.classList.add('on')); }
+    else dip(still(4));
     return;
   }
+  const v = n === from + 1 && rVid[n];
+  if (!v) { if (from > REAL_LAST) rImg.src = still(n); else dip(still(n)); return; }   // 뒤로 오거나 건너뛸 때: 사진만 바꿈
+  const done = () => { rImg.src = still(n); v.classList.remove('on'); spots.classList.add('on'); };   // 영상 끝 = 그 단계 사진(03·04는 고른 병이 나타남)
+  spots.classList.remove('on');                                                    // 영상이 도는 동안은 장면 위 버튼을 숨김
   v.currentTime = 0; v.classList.add('on'); v.onended = done;
   v.play().catch(done);                                                            // 영상을 못 틀면 바로 다음 사진으로
 }
+// ── 장면 위 버튼·떠 있는 카드(레퍼런스: omnyalab의 Claude+Higgsfield 타워 분양 사이트 — 실사 장면 속 층 자리에 붙은 표시와 유리 카드).
+//    다음 단계로 가는 길을 사진 속 물건(문, 병 벽, 받침 위 병, 기계 홈)에 바로 붙임. 아래 버튼(←/→)은 그대로 둠 ──
+const SPOT = [[550, 360], [864, 200], [629, 330, 120], [664, 312], [664, 312, -190]];   // 사진(1280×720) 속 자리: 문, 병 벽, 받침 위 병, 기계 홈, 차오른 홈. 셋째 값은 카드를 물건에서 띄울 거리(음수면 왼쪽: 홈 오른쪽 병을 가리지 않게)
+const SPOT_LABEL = ['문 열고 들어가기', '선반에서 병 고르기', '', '기계에 병 읽히기', ''];
+const spots = $('#spots'), spotB = $('#spot'), tag = $('#tag');
+function act(label, fn, ghost) { const b = document.createElement('button'); b.type = 'button'; b.className = ghost ? 'ghost' : 'cta'; b.textContent = label; b.onclick = fn; return b; }
+function setSpot(n) {
+  const on = n >= 0 && n <= REAL_LAST, card = n === 2 || n === 4;
+  spots.classList.toggle('on', on); spots.classList.toggle('card', on && card); store.classList.toggle('tagged', on && card);
+  if (!on) return;
+  spotB.querySelector('span').textContent = SPOT_LABEL[n];
+  spotB.setAttribute('aria-label', SPOT_LABEL[n] || '이 병으로');
+  spotB.onclick = () => next.click();
+  if (!card) return;
+  const k = S.getKind(), K = S.KINDS[k];
+  tag.querySelector('small').textContent = n === 2 ? 'NO.' : '인식됨 · NO.';
+  tag.querySelector('i').textContent = K.no;
+  tag.querySelector('b').textContent = K.name;
+  tag.querySelector('p').textContent = K.sense;
+  tag.querySelector('.acts').replaceChildren(...(n === 2
+    ? [act('이 병으로', () => next.click())]
+    : [act('손 넣어 보기', () => next.click()), act('이 병의 풍경 펼치기', () => open.click(), true)]));
+}
+(function place() {                                                                // 사진이 천천히 움직여도(.cam) 버튼이 물건 자리에 붙어 있게 매 프레임 자리를 다시 잼
+  if (!real.isConnected) return;                                                   // 촉감 화면으로 넘어가면 멈춤
+  requestAnimationFrame(place);
+  const p = SPOT[rStep]; if (!p || !spots.classList.contains('on')) return;
+  const w = real.clientWidth, h = real.clientHeight, s = Math.max(w / 1280, h / 720), r = cam.getBoundingClientRect(), z = r.width / w;
+  const x = r.left + ((w - 1280 * s) / 2 + p[0] * s) * z, y = r.top + ((h - 720 * s) / 2 + p[1] * s) * z;
+  spots.style.setProperty('--x', `${x.toFixed(1)}px`); spots.style.setProperty('--y', `${y.toFixed(1)}px`);
+  const dx = (p[2] || 0) * s * z;
+  spots.style.setProperty('--dx', `${Math.abs(dx).toFixed(1)}px`);
+  spots.classList.toggle('flip', dx < 0 || x + Math.abs(dx) + 380 > innerWidth);
+})();
 // 받침 위 병: 번호·이름·감각 문구를 왼쪽 한 칸에 모음(2026-11-28 팀 의견: 병 양옆에 나누지 않기)
 function showPick(on) {
   store.classList.toggle('pick', on);

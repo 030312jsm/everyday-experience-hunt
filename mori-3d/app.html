@@ -21,8 +21,8 @@
 </head>
 <body>
 <canvas id="gl"></canvas>
-<!-- 실사 장면(Higgsfield): 첫 화면·문 앞·홀은 사진, 그 사이(문으로 다가가기, 문 열고 들어가기)는 영상. 병 고르기부터는 3D(site.js realStep) -->
-<div id="real" aria-hidden="true"><img src="img/store/hero.webp" alt=""><video src="img/store/in0.mp4" muted playsinline preload="auto"></video><video src="img/store/in1.mp4" muted playsinline preload="auto"></video><video src="img/store/in2.mp4" muted playsinline preload="auto"></video></div>
+<!-- 실사 장면(Higgsfield): 첫 화면~05 인식까지 사진, 단계 사이는 영상. 06 손을 넣어 느끼기부터 3D(site.js realStep) -->
+<div id="real" aria-hidden="true"><div class="cam"><img src="img/store/hero.webp" alt=""><video src="img/store/in0.mp4" muted playsinline preload="auto"></video><video src="img/store/in1.mp4" muted playsinline preload="auto"></video><video src="img/store/in2.mp4" muted playsinline preload="auto"></video><video src="img/store/in3.mp4" muted playsinline preload="auto"></video><img class="fill" alt=""></div></div>
 
 <header id="bar">
   <a href="./" class="mark">mori</a>
@@ -55,6 +55,7 @@
       <p id="hint" hidden></p>
     </div>
     <p id="count"></p>
+    <div id="spots"><button id="spot" type="button"><span></span></button><div id="tag"><small></small><i></i><b></b><p></p><div class="acts"></div></div></div>
   </section>
 </main>
 
