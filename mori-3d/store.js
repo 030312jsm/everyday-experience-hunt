@@ -761,7 +761,8 @@ let kind = 1;
   shop.getObjectByName('door')?.traverse((o) => { if (o.isMesh && o.material.name === 'Smoked oak') { o.material = o.material.clone(); o.material.name = 'Door boards'; } });
   SKIN['Door boards'] = ['walnut', 1, 0.26, 0.4];
   // 카운터 윗면은 윤나는 트래버틴, 카운터 살·선반·벽 아랫단은 월넛 무늬목
-  SKIN['Basalt and shell terrazzo'] = ['nero', 2.4, 1.0, 0.12];   // 흰 결이 흐르는 검은 대리석(ambientCG Marble016, CC0) 한 장
+  // 2026-12-01 가게 앞~병 고르기가 실제 사진(밝은 원목 카운터, 스탠드 불빛)으로 바뀌어, 검은 대리석 대신 꿀색 원목(월넛 무늬목 사진을 밝게)으로 맞춤
+  SKIN['Basalt and shell terrazzo'] = ['walnut', 1.2, 0.58, 0.5];
   SKIN['Quarter sawn oak'] = ['walnut', 1, 0.42, 0.42];
   // 의자 방석은 같은 나무 재질을 쓰고 있어 복제해 가죽을 입힘
   // 의자 다리도 검은 쇠 대신 황동으로

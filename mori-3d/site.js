@@ -43,7 +43,8 @@ function render(n, ev) {
   if (ev === 'scan') { show('병을 읽는 중', S.getKind(), false); open.hidden = true; if (n === 6) jarButtons(S.swap); else choices.innerHTML = ''; return; }
   if (ev === 'known') { show('인식됨', S.getKind(), true); if (n === 6) jarButtons(S.swap); openLink(n); return; }
   if (ev === 'press') { hint.hidden = true; return; }
-  if (ev === 'preview') { jarButtons(S.preview); showPick(true); return; }
+  if (ev === 'preview') { jarButtons(S.preview); showPick(true); dip(still(2)); return; }
+  realStep(n);
   [...stepsEl.children].forEach((li, i) => li.classList.toggle('on', i === n));
   cap.textContent = S.STEPS[n].d;
   choices.innerHTML = '';
@@ -56,10 +57,37 @@ function render(n, ev) {
   hint.textContent = n === 5 ? '홈을 누른 채 움직여 보기' : '병을 바꾼 뒤 다시 만져 보기';
   $('#stepno').textContent = pad(n + 1); $('#steptitle').textContent = S.STEPS[n].t; $('#count').textContent = `${pad(n + 1)} / ${pad(LAST + 1)}`;
   store.classList.toggle('stage', n === 2);                                         // 병을 고를 때는 진열대만 밝게
+  store.classList.toggle('d3', n > 2);                                              // 3D 구간은 앞 실사 사진처럼 가장자리를 어둡게
   side(prev, n > 0 && pad(n), n > 0 && S.STEPS[n - 1].t);                          // 왼쪽 가운데: 지난 단계
   side(next, n === LAST ? '01' : pad(n + 2), n === LAST ? '처음으로' : n === 2 ? '이 병으로' : S.STEPS[n + 1].t);   // 오른쪽 가운데: 다음 단계
 }
 const pad = (n) => String(n).padStart(2, '0');
+// ── 실사 장면: 첫 화면·01 문 앞·02 들어선 홀·03 병 고르기는 사진, 한 단계씩 앞으로 갈 때는 영상
+//    (첫 화면→01 문으로 다가가기, 01→02 문 열고 들어가기, 02→03 카운터로 다가가기). 04부터는 3D ──
+// 실제 사진(Unsplash, sq lim, 간판만 mori로 바꿈)에서 Seedance 2.5로 찍은 영상들. 사진은 각 영상의 첫·끝 프레임이라 이음매가 안 보임.
+// 03 병 사진은 카운터 영상 끝 프레임에 병(3D 렌더 참고)을 올려 만든 것 — 병을 바꾸면 사진만 바뀜
+const real = $('#real'), [rImg, ...rVid] = real.children;
+const STILL = ['img/store/front.webp', 'img/store/hall.webp'];
+const still = (n) => n < 2 ? STILL[n] : `img/store/jar_${NAME[S.getKind()]}.webp`;
+let rStep = -1;
+function dip(src) {                                                                // 보이는 사진을 잠깐 어둡게 했다가 바꿈
+  if (rImg.getAttribute('src') === src) return;
+  rImg.style.opacity = 0; setTimeout(() => { rImg.src = src; rImg.style.opacity = 1; }, 300);
+}
+function realStep(n) {
+  const from = rStep; rStep = n;
+  rVid.forEach((v) => { v.onended = null; v.pause(); v.classList.remove('on'); });
+  real.classList.toggle('off', n > 2);
+  if (n > 2) return;
+  const v = n === from + 1 && rVid[n];
+  const done = () => { rImg.src = still(n); v.classList.remove('on'); };
+  if (!v) {                                                                        // 뒤로 오거나 건너뛸 때: 사진만 바꿈(가려져 있었으면 바로, 보이는 중이면 잠깐 어둡게)
+    if (from > 2) rImg.src = still(n); else dip(still(n));
+    return;
+  }
+  v.currentTime = 0; v.classList.add('on'); v.onended = done;
+  v.play().catch(done);                                                            // 영상을 못 틀면 바로 다음 사진으로
+}
 // 받침 위 병: 번호·이름·감각 문구를 왼쪽 한 칸에 모음(2026-11-28 팀 의견: 병 양옆에 나누지 않기)
 function showPick(on) {
   store.classList.toggle('pick', on);
@@ -73,6 +101,7 @@ S.setActive(true);
 let touching = false;
 async function startTouch(k, smooth) {
   if (touching) return; touching = true;
+  real.remove();                                                                   // 촉감 화면은 3D만
   if (location.search !== `?k=${NAME[k]}`) history.pushState(null, '', `./?k=${NAME[k]}`);   // touch.js가 주소의 k로 촉감을 정함
   const syncTop = () => { try { if (parent !== window) { parent.history.replaceState(null, '', `./?k=${NAME[k]}`); parent.document.title = document.title; } } catch { /* 다른 사이트 안이면 건너뜀 */ } };
   syncTop();                                                                       // 바깥 틀의 주소창도 지금 촉감으로

@@ -11,6 +11,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
 #gl.touch{touch-action:none}
+#real{position:fixed;inset:0;z-index:0;pointer-events:none;background:#08070a;transition:opacity 1s}
+#real.off{opacity:0}
+#real>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#real>img{transition:opacity .3s}
+#real>video{opacity:0;transition:opacity .7s}
+#real>video.on{opacity:1}
 main{position:fixed;inset:0;z-index:1;pointer-events:none}
 main a,main button{pointer-events:auto}
 /* 고급 구성요소(2026-11-27): 병 하나를 크게(OTTO), 금빛 대신 흰 세리프와 작은 흰 사각 버튼(Banham).
@@ -39,6 +45,7 @@ main a,main button{pointer-events:auto}
 /* 둘러보기 */
 #store{position:absolute;inset:0}
 #store::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;transition:opacity 1s;background:radial-gradient(ellipse 62% 60% at 50% 46%,rgba(8,6,5,0) 40%,rgba(8,6,5,.72));opacity:.75}
+#store.d3::before{opacity:1;background:radial-gradient(ellipse 60% 64% at 50% 52%,rgba(8,6,5,0) 28%,rgba(8,6,5,.86))}   /* 04부터 3D: 앞 실사 사진처럼 가장자리를 어둡게 */
 #store.stage::before{opacity:1;background:linear-gradient(90deg,rgba(8,6,5,.62),rgba(8,6,5,0) 42%),radial-gradient(ellipse 30% 50% at 50% 46%,rgba(8,6,5,0) 35%,rgba(8,6,5,.88))}
 #store::after{content:"";position:absolute;inset:auto 0 0 0;height:34vh;z-index:-1;pointer-events:none;background:linear-gradient(to top,rgba(8,6,5,.75),rgba(8,6,5,0))}
 #stage{position:absolute;left:50%;top:68px;transform:translateX(-50%);text-align:center;white-space:nowrap}
