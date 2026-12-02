@@ -23,6 +23,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #real .cam>video{visibility:hidden}
 #real .cam>video.on{visibility:visible}
 #real .cam>img.top{opacity:0}
+#real .cam>canvas.touchsurf{opacity:0;transition:opacity .4s}
+#real .cam>canvas.touchsurf.on{opacity:1}
 #bar .mark,#stage{transition:opacity .6s}
 body.sign #bar .mark,body.sign #stage{opacity:0}
 main{position:fixed;inset:0;z-index:1;pointer-events:none}
@@ -99,6 +101,7 @@ main a,main button{pointer-events:auto}
 #spot:hover span{background:rgba(14,11,9,.8)}
 #spots.flip #spot span{left:auto;right:44px}
 #spots.card #spot span{display:none}
+#spots.nodot #spot{display:none}
 #tag{display:none;position:absolute;left:calc(var(--x) + var(--dx,52px));top:var(--y);transform:translateY(-50%);width:min(310px,80vw);pointer-events:auto;background:rgba(14,11,9,.58);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(239,229,212,.16);padding:22px 24px 24px}
 #spots.card #tag{display:block}
 #spots.flip #tag{left:auto;right:calc(100% - var(--x) + var(--dx,52px))}

@@ -1,5 +1,6 @@
 // 가게 앞 → 둘러보기 → 병 고르기 → 기계에 올리기 → 병 열어 쏟기(touch/)
 import * as S from './store.js';
+import { makeRealTouch } from './realtouch.js';
 
 const $ = (s) => document.querySelector(s);
 const hero = $('#hero'), store = $('#store'), stepsEl = $('#steps'), cap = $('#cap'), choices = $('#choices');
@@ -40,8 +41,8 @@ function openLink(n) {
 
 function render(n, ev) {
   if (touching) return;   // 촉감 화면으로 넘어가면 가게 안내판(단계·목록·문구)은 이미 없음
-  if (ev === 'scan') { show('병을 읽는 중', S.getKind(), false); open.hidden = true; if (n === 6) jarButtons(S.swap); else choices.innerHTML = ''; return; }
-  if (ev === 'known') { show('인식됨', S.getKind(), true); if (n === 6) jarButtons(S.swap); openLink(n); return; }
+  if (ev === 'scan') { show('병을 읽는 중', S.getKind(), false); open.hidden = true; if (n === 6) { jarButtons(S.swap); surf.hide(); paint(still(3), 450); setSpot(6); } else choices.innerHTML = ''; return; }
+  if (ev === 'known') { show('인식됨', S.getKind(), true); if (n === 6) { jarButtons(S.swap); setSpot(6); refill(); } openLink(n); return; }
   if (ev === 'press') { hint.hidden = true; return; }
   if (ev === 'preview') { jarButtons(S.preview); showPick(true); if (rStep === 2) { paint(still(2), 450); setSpot(2); } return; }
   realStep(n);
@@ -70,8 +71,9 @@ const real = $('#real'), cam = real.querySelector('.cam'), rImg = cam.querySelec
 const vids = [...cam.querySelectorAll('video')];
 // 단계 사이 영상: f는 n-1→n으로 가는 영상, b는 n→n-1로 되돌아가는 영상(f를 거꾸로 돌린 것). data-k가 있으면 그 병 전용(병이 같이 움직이거나 홈이 그 촉감으로 차오름)
 const clipFor = (cls, n) => cam.querySelector(`video.${cls}[data-n="${n}"][data-k="${NAME[S.getKind()]}"]`) || cam.querySelector(`video.${cls}[data-n="${n}"]:not([data-k])`);
-const REAL_LAST = 4;
-const still = (n) => `img/store/${['front', 'hall', 'jar', 'seat', 'fill'][n]}${n > 1 ? '_' + NAME[S.getKind()] : ''}.webp`;
+const REAL_LAST = 6;                                                            // 06 손 넣기·07 병 바꾸기도 실사(홈 속만 realtouch.js로 만짐)
+const still = (n) => `img/store/${['front', 'hall', 'jar', 'seat', 'fill', 'fill', 'fill'][n]}${n > 1 ? '_' + NAME[S.getKind()] : ''}.webp`;
+const surf = makeRealTouch(cam, () => { hint.hidden = true; });
 let rStep = -1, rTok = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // 사진 바꾸기: 같은 장면의 다음 프레임이면 바로 바꿔 끼우고(ms=0), 같은 자리에서 병 속·홈 속만 바뀔 때만 위 겹으로 짧게 겹침.
@@ -103,27 +105,35 @@ async function realStep(n) {
   vids.forEach((v) => { v.onended = null; v.pause(); });
   real.classList.toggle('off', n > REAL_LAST);
   setSpot(n);
+  if (n < 5 || n > REAL_LAST) surf.hide();
   if (n > REAL_LAST) { if (playing) playing.classList.remove('on'); return; }
   const v = (n === from + 1 && clipFor('f', n)) || (n === from - 1 && clipFor('b', from));
   if (playing && playing !== v) { await paint(still(from)); playing.classList.remove('on'); }   // 도는 중에 다른 단계로: 원래 자리 사진으로 바꿔 끼우고 시작
   if (!v) {
     const same = from >= 2 && from <= REAL_LAST && n >= 2;                         // 병 고르기~인식 사이는 같은 자리라 병 속·홈 속만 바뀜
     await paint(still(n), n === 4 && from === 3 ? 2400 : same ? 450 : 0);
-    if (my === rTok) spots.classList.add('on');
+    if (my === rTok) { spots.classList.add('on'); if (n >= 5) surf.show(still(n), NAME[S.getKind()]); }
     return;
   }
   spots.classList.remove('on');                                                    // 영상이 도는 동안은 장면 위 버튼을 숨김
   await clip(v, still(n), my);
   if (my === rTok) spots.classList.add('on');
 }
+// 07 병 바꾸기: 새 병이 자리에 놓인 사진 → 그 병 전용 차오름 영상이 있으면 틀고, 없으면 천천히 겹쳐 홈을 채운 뒤 다시 만질 수 있게
+async function refill() {
+  const my = ++rTok, v = clipFor('f', 4);
+  if (v) await clip(v, still(6), my); else await paint(still(6), 2400);
+  if (my === rTok && rStep === 6) { surf.show(still(6), NAME[S.getKind()]); setSpot(6); }
+}
 // ── 장면 위 버튼·떠 있는 카드(레퍼런스: omnyalab의 Claude+Higgsfield 타워 분양 사이트 — 실사 장면 속 층 자리에 붙은 표시와 유리 카드).
 //    다음 단계로 가는 길을 사진 속 물건(문, 병 벽, 받침 위 병, 기계 홈)에 바로 붙임. 아래 버튼(←/→)은 그대로 둠 ──
-const SPOT = [[550, 360], [864, 200], [629, 330, 120], [664, 312], [664, 312, -190]];   // 사진(1280×720) 속 자리: 문, 병 벽, 받침 위 병, 기계 홈, 차오른 홈. 셋째 값은 카드를 물건에서 띄울 거리(음수면 왼쪽: 홈 오른쪽 병을 가리지 않게)
-const SPOT_LABEL = ['문 열고 들어가기', '선반에서 병 고르기', '', '기계에 병 읽히기', ''];
+const SPOT = [[550, 360], [864, 200], [629, 330, 120], [664, 312], [664, 312, -190], [664, 312, -230], [664, 312, -230]];   // 사진(1280×720) 속 자리: 문, 병 벽, 받침 위 병, 기계 홈, 차오른 홈. 셋째 값은 카드를 물건에서 띄울 거리(음수면 왼쪽: 홈 오른쪽 병을 가리지 않게)
+const SPOT_LABEL = ['문 열고 들어가기', '선반에서 병 고르기', '', '기계에 병 읽히기', '', '', ''];
 const spots = $('#spots'), spotB = $('#spot'), tag = $('#tag');
 function act(label, fn, ghost) { const b = document.createElement('button'); b.type = 'button'; b.className = ghost ? 'ghost' : 'cta'; b.textContent = label; b.onclick = fn; return b; }
 function setSpot(n) {
-  const on = n >= 0 && n <= REAL_LAST, card = n === 2 || n === 4;
+  const on = n >= 0 && n <= REAL_LAST, card = n === 2 || n >= 4;
+  spots.classList.toggle('nodot', n >= 5);                                         // 06·07은 홈 자체를 누르므로 점은 숨김
   spots.classList.toggle('on', on); spots.classList.toggle('card', on && card); store.classList.toggle('tagged', on && card);
   if (!on) return;
   spotB.querySelector('span').textContent = SPOT_LABEL[n];
@@ -131,13 +141,15 @@ function setSpot(n) {
   spotB.onclick = () => next.click();
   if (!card) return;
   const k = S.getKind(), K = S.KINDS[k];
-  tag.querySelector('small').textContent = n === 2 ? 'NO.' : '인식됨 · NO.';
+  tag.querySelector('small').textContent = n === 2 ? 'NO.' : n === 4 ? '인식됨 · NO.' : '홈을 눌러 보기 · NO.';
   tag.querySelector('i').textContent = K.no;
   tag.querySelector('b').textContent = K.name;
   tag.querySelector('p').textContent = K.sense;
   tag.querySelector('.acts').replaceChildren(...(n === 2
     ? [act('이 병으로', () => next.click())]
-    : [act('손 넣어 보기', () => next.click()), act('이 병의 풍경 펼치기', () => open.click(), true)]));
+    : n === 4 ? [act('손 넣어 보기', () => next.click()), act('이 병의 풍경 펼치기', () => open.click(), true)]
+    : n === 5 ? [act('다른 병으로 바꿔 보기', () => next.click()), act('이 병의 풍경 펼치기', () => open.click(), true)]
+    : [act('이 병의 풍경 펼치기', () => open.click()), act('처음으로', () => next.click(), true)]));
 }
 (function place() {                                                                // 사진이 천천히 움직여도(.cam) 버튼이 물건 자리에 붙어 있게 매 프레임 자리를 다시 잼
   if (!real.isConnected) return;                                                   // 촉감 화면으로 넘어가면 멈춤
