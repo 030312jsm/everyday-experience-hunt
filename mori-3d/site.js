@@ -43,7 +43,7 @@ function render(n, ev) {
   if (ev === 'scan') { show('병을 읽는 중', S.getKind(), false); open.hidden = true; if (n === 6) jarButtons(S.swap); else choices.innerHTML = ''; return; }
   if (ev === 'known') { show('인식됨', S.getKind(), true); if (n === 6) jarButtons(S.swap); openLink(n); return; }
   if (ev === 'press') { hint.hidden = true; return; }
-  if (ev === 'preview') { jarButtons(S.preview); showPick(true); if (rStep === 2) { dip(still(2)); setSpot(2); } return; }
+  if (ev === 'preview') { jarButtons(S.preview); showPick(true); if (rStep === 2) { paint(still(2), 450); setSpot(2); } return; }
   realStep(n);
   [...stepsEl.children].forEach((li, i) => li.classList.toggle('on', i === n));
   cap.textContent = S.STEPS[n].d;
@@ -66,33 +66,55 @@ const pad = (n) => String(n).padStart(2, '0');
 //    한 단계씩 앞으로 갈 때는 영상(문으로 다가가기, 문 열고 들어가기, 진열대로 다가가기, 진열대→자리). 06 손을 넣어 느끼기부터 3D ──
 // 이전 한국식 가게 사진(daf2be7)을 첫 장면으로, 원본 3D 녹화를 움직임으로 넣어 Seedance 2.5로 찍음(물품·움직임은 원본, 가게는 한국식 실사).
 // 03~05 사진은 병마다 따로(jar_/seat_/fill_<병>): 영상 끝 장면에서 병 내용물·홈 속만 바꾼 Nano Banana 사진이라 자리가 겹침
-const real = $('#real'), cam = real.querySelector('.cam'), rImg = real.querySelector('img'), rFill = real.querySelector('img.fill'), rVid = [...real.querySelectorAll('video')];
+const real = $('#real'), cam = real.querySelector('.cam'), rImg = cam.querySelector('img.base'), rTop = cam.querySelector('img.top');
+const vids = [...cam.querySelectorAll('video')];
+// 단계 사이 영상: f는 n-1→n으로 가는 영상, b는 n→n-1로 되돌아가는 영상(f를 거꾸로 돌린 것). data-k가 있으면 그 병 전용(병이 같이 움직이거나 홈이 그 촉감으로 차오름)
+const clipFor = (cls, n) => cam.querySelector(`video.${cls}[data-n="${n}"][data-k="${NAME[S.getKind()]}"]`) || cam.querySelector(`video.${cls}[data-n="${n}"]:not([data-k])`);
 const REAL_LAST = 4;
 const still = (n) => `img/store/${['front', 'hall', 'jar', 'seat', 'fill'][n]}${n > 1 ? '_' + NAME[S.getKind()] : ''}.webp`;
-let rStep = -1;
-function dip(src) {                                                                // 보이는 사진을 잠깐 어둡게 했다가 바꿈
+let rStep = -1, rTok = 0;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// 사진 바꾸기: 같은 장면의 다음 프레임이면 바로 바꿔 끼우고(ms=0), 같은 자리에서 병 속·홈 속만 바뀔 때만 위 겹으로 짧게 겹침.
+// 화면 전체를 어둡게 했다 밝히는(dip) 전환은 쓰지 않음
+async function paint(src, ms = 0) {
   if (rImg.getAttribute('src') === src) return;
-  rImg.style.opacity = 0; setTimeout(() => { rImg.src = src; rImg.style.opacity = 1; }, 300);
+  if (!ms) { const im = new Image(); im.src = src; await im.decode().catch(() => {}); rImg.src = src; return; }
+  rTop.style.transition = 'none'; rTop.style.opacity = 0; rTop.src = src;
+  await rTop.decode().catch(() => {});
+  rTop.style.transition = `opacity ${ms}ms ease-in-out`; rTop.style.opacity = 1;
+  await wait(ms);
+  rImg.src = src; await rImg.decode().catch(() => {});
+  rTop.style.transition = 'none'; rTop.style.opacity = 0;
 }
-function realStep(n) {
-  const from = rStep; rStep = n;
+// 영상 틀기: 첫 프레임이 실제로 그려진 뒤에 사진 위로 올리고, 끝나면 마지막 프레임에 멈춘 채 다음 사진이 준비되면 내림 → 이음매가 안 보임
+function clip(v, endSrc, my) {
+  return new Promise((done) => {
+    v.currentTime = 0;
+    const up = () => { if (my === rTok) v.classList.add('on'); };
+    v.onended = async () => { v.onended = null; if (my !== rTok) return done(); await paint(endSrc); if (my === rTok) v.classList.remove('on'); done(); };
+    v.play().then(() => ('requestVideoFrameCallback' in v ? v.requestVideoFrameCallback(up) : up()))
+      .catch(async () => { await paint(endSrc); done(); });                        // 영상을 못 틀면 바로 다음 사진으로
+  });
+}
+async function realStep(n) {
+  const from = rStep, my = ++rTok; rStep = n;
   document.body.classList.toggle('sign', n === 0);                                 // 문 앞 사진은 간판 mori가 위 가운데에 와서 로고·단계 표시를 잠깐 숨김
-  rVid.forEach((v) => { v.onended = null; v.pause(); v.classList.remove('on'); });
+  const playing = vids.find((v) => v.classList.contains('on'));
+  vids.forEach((v) => { v.onended = null; v.pause(); });
   real.classList.toggle('off', n > REAL_LAST);
-  if (n !== 4) rFill.classList.remove('on');
   setSpot(n);
-  if (n > REAL_LAST) return;
-  if (n === 4) {                                                                   // 기계가 병을 읽고 홈이 그 병의 촉감으로 천천히 차오름
-    if (from === 3) { rFill.src = still(4); requestAnimationFrame(() => rFill.classList.add('on')); }
-    else dip(still(4));
+  if (n > REAL_LAST) { if (playing) playing.classList.remove('on'); return; }
+  const v = (n === from + 1 && clipFor('f', n)) || (n === from - 1 && clipFor('b', from));
+  if (playing && playing !== v) { await paint(still(from)); playing.classList.remove('on'); }   // 도는 중에 다른 단계로: 원래 자리 사진으로 바꿔 끼우고 시작
+  if (!v) {
+    const same = from >= 2 && from <= REAL_LAST && n >= 2;                         // 병 고르기~인식 사이는 같은 자리라 병 속·홈 속만 바뀜
+    await paint(still(n), n === 4 && from === 3 ? 2400 : same ? 450 : 0);
+    if (my === rTok) spots.classList.add('on');
     return;
   }
-  const v = n === from + 1 && rVid[n];
-  if (!v) { if (from > REAL_LAST) rImg.src = still(n); else dip(still(n)); return; }   // 뒤로 오거나 건너뛸 때: 사진만 바꿈
-  const done = () => { rImg.src = still(n); v.classList.remove('on'); spots.classList.add('on'); };   // 영상 끝 = 그 단계 사진(03·04는 고른 병이 나타남)
   spots.classList.remove('on');                                                    // 영상이 도는 동안은 장면 위 버튼을 숨김
-  v.currentTime = 0; v.classList.add('on'); v.onended = done;
-  v.play().catch(done);                                                            // 영상을 못 틀면 바로 다음 사진으로
+  await clip(v, still(n), my);
+  if (my === rTok) spots.classList.add('on');
 }
 // ── 장면 위 버튼·떠 있는 카드(레퍼런스: omnyalab의 Claude+Higgsfield 타워 분양 사이트 — 실사 장면 속 층 자리에 붙은 표시와 유리 카드).
 //    다음 단계로 가는 길을 사진 속 물건(문, 병 벽, 받침 위 병, 기계 홈)에 바로 붙임. 아래 버튼(←/→)은 그대로 둠 ──

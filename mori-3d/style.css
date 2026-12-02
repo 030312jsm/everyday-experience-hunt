@@ -19,11 +19,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #real .cam{animation:drift 26s ease-in-out infinite alternate;will-change:transform}
 @keyframes drift{from{transform:scale(1.03) translate(.6%,.4%)}to{transform:scale(1.075) translate(-1%,-.6%)}}
 @media (prefers-reduced-motion:reduce){#real .cam{animation:none}}
-#real .cam>img{transition:opacity .3s}
-#real .cam>video{opacity:0;transition:opacity .7s}
-#real .cam>video.on{opacity:1}
-#real .cam>img.fill{opacity:0;transition:opacity 2.4s ease-in-out}
-#real .cam>img.fill.on{opacity:1}
+/* 영상 첫 프레임 = 지금 사진, 영상 끝 프레임 = 다음 사진이라 겹치지 않고 바로 바꿔 끼움(투명도로 섞지 않음) */
+#real .cam>video{visibility:hidden}
+#real .cam>video.on{visibility:visible}
+#real .cam>img.top{opacity:0}
 #bar .mark,#stage{transition:opacity .6s}
 body.sign #bar .mark,body.sign #stage{opacity:0}
 main{position:fixed;inset:0;z-index:1;pointer-events:none}
