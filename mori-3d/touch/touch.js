@@ -1361,6 +1361,7 @@ function pickStep() {
 // 손은 마우스를 바로 따라오지 않고 조금 늦게, 부드럽게 따라감(cur가 tgt를 쫓음). 바닥 구름 위에서만 닿음
 const uvNow = new THREE.Vector2(9, 9), uvLast = new THREE.Vector2(9, 9), tgt = V(0, 0, 0), cur = V(0, 0, 0), fwd = V(0, 0, 0);
 const FOLLOW = 6;     // 따라오는 빠르기(클수록 바로 붙음)
+let direct = false;   // 2026-12-03 손가락·펜으로 만질 때는 손이 손끝에 거의 바로 붙음(늦게 따라오면 터치가 안 먹는 것처럼 느껴짐)
 let pressed = false, onFloor = false, fresh = true, speed = 0, moved = 0, press = 0;
 function takeHit(h) {
   const ok = !!h && Math.abs(hit.x - Fc.x) < TR * 0.46 && Math.abs(hit.z - Fc.y) < TR * 0.46;
@@ -1380,6 +1381,7 @@ function seaAt(e) {
 }
 canvas.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary) return;                                                            // 2026-12-03 터치 화면: 두 번째 손가락은 무시(한 손가락으로 쓸고 누름)
+  direct = e.pointerType !== 'mouse';
   if (e.pointerType !== 'mouse') body.classList.remove('in');                          // 손가락으로 만질 때는 물방울 커서를 숨김
   audio();                                                                             // 병을 바꿔 새로 불린 화면에서도 첫 손길에 효과음이 켜짐
   if (state === 'sealed' && nearCork(e)) { open(); return; }                           // 다시 담은 뒤 병을 누르면 다시 펼쳐짐
@@ -1544,7 +1546,7 @@ X.hooks.push((dt, time) => {
     const on = state === 'open' && (onFloor || pressed);
     fwd.copy(cur);
     if (on) {                                   // 손이 마우스 쪽으로 천천히 미끄러짐
-      cur.lerp(tgt, 1 - Math.exp(-dt * FOLLOW));
+      cur.lerp(tgt, 1 - Math.exp(-dt * (direct ? 30 : FOLLOW)));
       const d = cur.distanceTo(fwd);
       speed = speed * 0.8 + (d / Math.max(dt, 1e-3)) * 0.2; moved += d; if (moved > 6) hint.style.opacity = 0;
     }

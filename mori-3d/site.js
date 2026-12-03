@@ -204,10 +204,16 @@ async function startTouch(k, smooth) {
   syncTop();                                                                       // touch.js가 바꾼 제목을 탭 제목에도
   const root = document.documentElement;
   const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('k', 'in')));
-  if (switched) { let done = false; const go = () => { if (!done) { done = true; reveal(); } }; addEventListener('mori-open', go, { once: true }); setTimeout(go, 5000); } else reveal();   // 준비되면 어두운 덮개를 걷음(둘러보기에서 이어 들어온 경우엔 덮개 없이 그대로)
+  if (switched) {                                                                  // 바깥 틀이 뒤에서 불러 둔 화면: 풍경이 다 펼쳐지면 덮개 없이 드러내고 바깥 틀에 바꿔 달라고 알림
+    let done = false;
+    const go = () => { if (done) return; done = true; root.classList.add('noveil'); reveal(); requestAnimationFrame(() => requestAnimationFrame(() => { try { parent.moriReady?.(window); } catch { /* 틀 밖 */ } })); };
+    addEventListener('mori-open', go, { once: true }); setTimeout(go, 8000);
+  } else reveal();   // 준비되면 어두운 덮개를 걷음(둘러보기에서 이어 들어온 경우엔 덮개 없이 그대로)
   document.querySelectorAll('#kinds a').forEach((a) => { a.onclick = (e) => {                   // 다른 촉감으로: 어둡게 덮고 넘어감. 브금은 끊지 않고(풍경에서 꺼져 있었다면 다시 올리며) 이어 감
     e.preventDefault(); if (a.getAttribute('aria-current')) return;
-    root.classList.remove('in'); window.moriBgm?.level(1, 0.8); try { sessionStorage.setItem('moriSwitch', '1'); } catch { /* 저장 못 하면 예전처럼 기계 장면부터 */ } setTimeout(() => { location.href = a.href; }, 380);
+    try { sessionStorage.setItem('moriSwitch', '1'); } catch { /* 저장 못 하면 예전처럼 기계 장면부터 */ }
+    try { if (parent !== window && parent.moriSwap) { a.setAttribute('aria-current', 'page'); parent.moriSwap(a.href); return; } } catch { /* 틀 밖이면 아래처럼 새로 불러옴 */ }
+    root.classList.remove('in'); window.moriBgm?.level(1, 0.8); setTimeout(() => { location.href = a.href; }, 380);
   }; });
 }
 open.onclick = (e) => { e.preventDefault(); startTouch(S.getKind(), true); };

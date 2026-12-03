@@ -16,6 +16,21 @@
   const app = document.getElementById('app');
   app.onload = () => app.contentWindow.focus();                              // 키보드(Enter, 화살표)가 안쪽 화면으로 가게
   app.src = 'app.html' + location.search;
+  // 2026-12-03 다른 병으로 넘어갈 때: 지금 풍경은 그대로 둔 채 새 병 화면을 뒤에서 불러 두었다가, 풍경이 다 펼쳐지면(moriReady) 서서히 겹쳐 바꿈(검은 화면 없이)
+  window.moriSwap = (href) => {
+    if (document.getElementById('next')) return;
+    const n = document.createElement('iframe');
+    n.id = 'next'; n.title = 'mori 촉감 바'; n.allow = 'autoplay';
+    n.style.cssText = 'opacity:0;z-index:1;transition:opacity .8s ease;pointer-events:none';
+    n.src = 'app.html' + new URL(href, location.href).search;
+    document.body.appendChild(n);
+    n._t = setTimeout(() => window.moriReady(n.contentWindow), 15000);      // 혹시 신호가 안 오면 15초 뒤에라도 바꿈
+  };
+  window.moriReady = (win) => {
+    const n = document.getElementById('next'); if (!n || n.contentWindow !== win) return;
+    clearTimeout(n._t); n.style.opacity = 1;
+    setTimeout(() => { document.getElementById('app')?.remove(); n.id = 'app'; n.style.cssText = ''; n.contentWindow.focus(); }, 850);
+  };
 </script>
 </body>
 </html>
