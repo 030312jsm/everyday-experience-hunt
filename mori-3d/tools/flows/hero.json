@@ -1,0 +1,12 @@
+[
+ {
+  "name": "hero",
+  "js": "1",
+  "wait": 2500
+ },
+ {
+  "name": "hero3d",
+  "js": "document.querySelector('#real').style.display='none'; document.querySelectorAll('main, #bar, #tag, #spots, #hero').forEach(e=>e.style.visibility='hidden'); 1",
+  "wait": 1200
+ }
+]

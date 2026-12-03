@@ -1,0 +1,25 @@
+# 2026-12-03 공동 작업 준비: 실수로 큰 원본·임시 파일이 올라가지 않게
+
+# 운영체제·편집기
+.DS_Store
+Thumbs.db
+desktop.ini
+node_modules/
+__pycache__/
+*.pyc
+
+# mori-3d: Blender 원본·참고 자료(크고 라이선스가 걸린 원본, 저장소 밖에서 따로 전달)
+mori-3d/model/sketchfab/
+mori-3d/model/fab_src/
+mori-3d/model/ui-refs/
+mori-3d/model/tmp/
+mori-3d/model/astra_log.txt
+mori-3d/model/**/*before_after*.jpg
+mori-3d/model/*before_after*.jpg
+
+# mori-3d: 도구로 찍은 결과
+mori-3d/out/
+mori-3d/tools/out/
+
+# 루트에 흩어진 작업 캡처
+/m_*.png

@@ -1,0 +1,17 @@
+[
+ {
+  "name": "enter",
+  "js": "document.querySelector('#enter').click(); 1",
+  "wait": 3000
+ },
+ {
+  "name": "door",
+  "js": "document.querySelector('#spot').click(); 1",
+  "wait": 5800
+ },
+ {
+  "name": "hall3d",
+  "js": "document.querySelector('#real').style.display='none'; document.querySelectorAll('main, #bar, #tag, #spots, #hero').forEach(e=>e.style.visibility='hidden'); 1",
+  "wait": 1500
+ }
+]

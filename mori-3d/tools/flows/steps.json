@@ -1,0 +1,37 @@
+[
+ {
+  "name": "s0_hero",
+  "js": "1",
+  "wait": 2500
+ },
+ {
+  "name": "s1_front",
+  "js": "document.querySelector('#enter').click(); 1",
+  "wait": 3500
+ },
+ {
+  "name": "s2_hall",
+  "js": "document.querySelector('#spot').click(); 1",
+  "wait": 4500
+ },
+ {
+  "name": "s3_shelf",
+  "js": "document.querySelector('#spot').click(); 1",
+  "wait": 4500
+ },
+ {
+  "name": "s4_seat",
+  "js": "document.querySelector('#tag .cta').click(); 1",
+  "wait": 5000
+ },
+ {
+  "name": "s5_read",
+  "js": "document.querySelector('#spot').click(); 1",
+  "wait": 5000
+ },
+ {
+  "name": "s6_open",
+  "js": "document.querySelector('#tag .cta').click(); 1",
+  "wait": 12000
+ }
+]
