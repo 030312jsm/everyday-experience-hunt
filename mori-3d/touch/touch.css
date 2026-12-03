@@ -54,13 +54,19 @@ main::after{content:"";position:fixed;inset:auto 0 0 0;height:30vh;z-index:3;poi
 #hint.nudge{animation:nudge .5s}
 @keyframes nudge{30%{transform:translate(-50%,-8px)}60%{transform:translate(-50%,2px)}}
 #again{position:fixed;right:32px;bottom:calc(7vh - 8px);z-index:5}
+/* 2026-12-03 풍경 ↔ 평면도(위에서 내려다보기) 바꾸기: 왼쪽 아래 */
+#view{position:fixed;left:32px;bottom:calc(7vh - 8px);z-index:5;display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.08em;color:var(--cream2);padding:8px 14px;border:1px solid rgba(239,229,212,.28);border-radius:99px;background:rgba(8,7,10,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:color .2s,border-color .2s,background .2s}
+#view::before{content:"";width:14px;height:14px;border:1px solid currentColor;border-radius:2px;transform:perspective(40px) rotateX(48deg);transition:transform .6s ease}
+#view[aria-pressed="true"]::before{transform:none}
+#view:hover{color:var(--cream);border-color:rgba(239,229,212,.6);background:rgba(8,7,10,.55)}
+#view:disabled{opacity:.5;cursor:default}
 
 @media (max-width:760px){
   #bar{padding:14px 18px}
   #bar{flex-wrap:wrap;row-gap:6px}#kinds{order:3;flex:0 0 100%;justify-content:center;flex-wrap:wrap;gap:0 12px}.mark{order:1}#mute{order:2}
   #kinds a{font-size:12.5px}
   body.open #copy{left:18px;top:70px;width:calc(100vw - 36px)}
-  #again{right:18px;bottom:18px}
+  #again{right:18px;bottom:18px}#view{left:18px;bottom:18px}
   #hint{font-size:13.5px;bottom:12vh}
 }
 @media (prefers-reduced-motion:reduce){#copy{transition-duration:.01s}}

@@ -189,7 +189,7 @@ async function startTouch(k, smooth) {
     + '<a href="./?k=moss" data-k="moss">No. 03 이끼</a><a href="./?k=wave" data-k="wave">No. 07 파도</a><a href="./?k=blanket" data-k="blanket">No. 09 이불</a><a href="./?k=cloud" data-k="cloud">No. 13 구름</a><a href="./?k=pool" data-k="pool">No. 14 달그늘</a>'
     + '</nav><button id="mute" type="button" aria-pressed="false">소리 끄기</button></header>';
   document.querySelector('main').innerHTML = '<div id="copy"><p class="kicker"></p><h1></h1><p id="sense"></p></div>'
-    + '<p id="hint" role="status">기계가 병을 읽고 있어요</p><button id="uncork" type="button" class="sr">이 병의 풍경 펼치기</button><button id="again" type="button" hidden>가게로 돌아가기</button>';
+    + '<p id="hint" role="status">기계가 병을 읽고 있어요</p><button id="uncork" type="button" class="sr">이 병의 풍경 펼치기</button><button id="again" type="button" hidden>가게로 돌아가기</button><button id="view" type="button" aria-pressed="false" hidden>위에서 보기</button>';
   document.querySelector('#gl').insertAdjacentHTML('afterend', '<svg id="drop" width="40" height="40" viewBox="-20 -20 40 40" aria-hidden="true"><path class="halo" d="M0-11C4-5 7-1 7 3A7 7 0 0 1-7 3C-7-1-4-5 0-11Z"/><path class="b" d="M0-11C4-5 7-1 7 3A7 7 0 0 1-7 3C-7-1-4-5 0-11Z"/></svg>');
   document.body.className = 'sealed';
   // 2026-12-03 풍경 화면에서 위의 다른 병으로 바꿔 온 경우: 가게 카운터·기계가 읽는 장면 없이 어두운 덮개 뒤에서 바로 그 병의 풍경을 펼친 뒤 덮개를 걷음

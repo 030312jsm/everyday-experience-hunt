@@ -9,7 +9,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 const X = S.X, { scene, camera, renderer, cam, tween, camTo, jars, TOP, GLSL } = X;
 const $ = (s) => document.querySelector(s);
-const canvas = $('#gl'), hint = $('#hint'), again = $('#again'), muteBtn = $('#mute'), body = document.body;
+const canvas = $('#gl'), hint = $('#hint'), again = $('#again'), viewBtn = $('#view'), muteBtn = $('#mute'), body = document.body;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let Q = calm ? 0.25 : 1;   // Q: 연출 길이 배율(가게에서 바로 넘어오면 잠깐 거의 0으로 줄여 풍경부터 보여 줌)
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const out3 = (k) => 1 - Math.pow(1 - k, 3);
@@ -1268,16 +1268,16 @@ async function open() {
   world(true); seaU.uR.value = 80;
   camTo(P_SEA(), 2.6 * Q);
   await wait(1.2);
-  state = 'open'; moved = 0; again.textContent = '가게로 돌아가기';
+  state = 'open'; moved = 0; again.textContent = '가게로 돌아가기'; topView = false; showView();
   hint.textContent = WAVE ? '꾹 누른 채 모래에 그어 보세요. 파도가 다녀가면 지워져요'
     : MOSS ? '쓸면 결이 누워요. 꾹 눌렀다 떼 보세요'
     : BLANKET ? '손바닥을 올려 두고 가만히 눌러 보세요. 머문 자리에 온기가 남아요'
     : POOL ? '물 위를 천천히 쓸거나, 꾹 눌렀다 떼 보세요' : '천천히 쓸어 보세요. 꾹 누르면 더 깊이 들어가요';
-  hint.style.opacity = 1; again.hidden = false;
+  hint.style.opacity = 1; again.hidden = false; viewBtn.hidden = false;
 }
 async function reseal() {
   if (state !== 'open') return;
-  state = 'closing'; again.hidden = true; hint.style.opacity = 0; pressed = false;
+  state = 'closing'; X.sway = 0.05; again.hidden = true; viewBtn.hidden = true; hint.style.opacity = 0; pressed = false; topView = false; showView();
   sfx('reseal', { gain: 0.32 });
   body.classList.add('veil');
   await tween(0.8 * Q, (k) => { veilU.uVeil.value = k; });
@@ -1310,6 +1310,23 @@ async function reseal() {
   await wait(window.__moriSmooth ? 1.6 : 0.4);
   open();
 })();
+// ── 2026-12-03 평면도: 쏟은 촉감을 바로 위에서 내려다봄. 버튼으로 풍경 ↔ 평면도, 카메라가 실제로 떠올라 고개를 숙이는(또는 내려오며 드는) 이동이 보임 ──
+let topView = false, viewBusy = false;
+const P_TOP = () => {   // 자국 버퍼 가운데를 바로 위에서. 화면 짧은 쪽에 버퍼의 약 70%가 들어오게
+  const half = Math.tan(camera.fov * Math.PI / 360), h = (TR * 0.36) / (camera.aspect < 1 ? half * camera.aspect : half);
+  return { p: V(Fc.x, SEA_Y + h, Fc.y + h * 0.12), t: V(Fc.x, SEA_Y, Fc.y) };   // 7도쯤만 앞에서 내려다봄: 바로 위면 방향이 정해지지 않아 화면이 돌아감. 화면 위쪽이 풍경의 먼 쪽
+};
+function showView() { viewBtn.textContent = topView ? '풍경으로 보기' : '위에서 보기'; viewBtn.setAttribute('aria-pressed', String(topView)); }
+async function flyView(toTop) {
+  if (state !== 'open' || viewBusy || toTop === topView) return;
+  viewBusy = true; viewBtn.disabled = true; topView = toTop; showView(); X.sway = toTop ? 0.015 : 0.05;   // 평면도에서는 카메라 흔들림을 줄임
+  const A = { p: cam.p.clone(), t: cam.t.clone() }, B = toTop ? P_TOP() : P_SEA(), mid = A.p.clone().lerp(B.p, 0.5);
+  mid.y = Math.max(A.p.y, B.p.y) + 0.6; mid.z += toTop ? 0.4 : 0.6;   // 곧장 꺾지 않고 위로 크게 떠오르며 돌아 내려다봄
+  const curve = new THREE.QuadraticBezierCurve3(A.p, mid, B.p), ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  await tween(2.2, (k) => { const e = ease(k); curve.getPoint(e, cam.p); cam.t.lerpVectors(A.t, B.t, e); });
+  viewBusy = false; viewBtn.disabled = false;
+}
+viewBtn.onclick = () => flyView(!topView);
 // 풍경이 펼쳐져 있으면 병에 다시 담고, 병 앞이면 가게의 병 고르기로 돌아감
 again.onclick = () => {
   if (state === 'open') return reseal();
@@ -1433,7 +1450,7 @@ X.hooks.push((dt) => {
   D.k += (D.down - D.k) * (1 - Math.exp(-dt * 14));
   drop.style.transform = `translate(${D.x - 20}px,${D.y - 23}px) rotate(${D.ang - 45 * D.k}deg) scale(${1 - 0.25 * D.s},${1 + 0.5 * D.s})`;
 });
-addEventListener('resize', () => { if (state === 'sealed') setCam(P_JAR()); else if (state === 'open') setCam(P_SEA()); if (vol) vol.resize(); });
+addEventListener('resize', () => { if (state === 'sealed') setCam(P_JAR()); else if (state === 'open') setCam(topView ? P_TOP() : P_SEA()); if (vol) vol.resize(); });
 
 // ── 촉감 알갱이: 손이 닿은 자리에서 그 풍경의 물질이 튀거나 피어오름(2026-11-28: 빛나는 점 → 달빛을 받는 진짜 물질) ──
 // 다섯 풍경 공통 규칙: 손이 지나가거나 누르는 만큼 생기고, 떼는 순간 한 줌. 물질마다 생김새·빛 받는 법·움직임만 다름
