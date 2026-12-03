@@ -8,7 +8,7 @@ import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const $ = (s) => document.querySelector(s);
@@ -17,11 +17,13 @@ const canvas = $('#gl');
 const mobile = matchMedia('(max-width: 760px)').matches;
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.25 : 1.5));   // 2026-12-03 렉 줄이기: 레티나(2배) 화면에서 1.75배로 그리면 후처리까지 화소가 너무 많음
 renderer.toneMapping = THREE.AgXToneMapping;             // ACES보다 채도·대비를 덜 과장해 사진에 가까움
 renderer.toneMappingExposure = 1.25;   // 2026-12-03 1.05는 너무 어둡고 1.45는 너무 밝다는 의견으로 중간
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;   // 2026-12-03 렉 줄이기: 장면이 거의 멈춰 있어 그림자는 무언가 움직일 때만 다시 그림(frame에서 needsUpdate)
+let shadowFrames = 90;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x08070a);
@@ -235,7 +237,7 @@ scene.add(sconce);
 // 멀리 있는 거리 불빛
 for (const [x, y, z, s] of [[-9, 3.2, 9, 0.12], [8.5, 3.0, 11, 0.1], [-14, 2.6, 16, 0.14], [12, 2.4, 19, 0.12], [3, 3.4, 22, 0.1]]) {
   keep(mesh(new THREE.SphereGeometry(s, 12, 8), M.glow, x, y, z, false));
-  if (x < 0 && z < 12) { const l = new THREE.PointLight(0xffa860, 4, 9, 2); l.position.set(x, y, z); scene.add(l); }
+
 }
 
 // ---------- 둥근 카운터 ----------
@@ -886,7 +888,10 @@ let kind = 1;
     const oil = new THREE.PointLight(0xff9a48, 2.6, 2.4, 2); oil.position.set(tx - 0.05, 0.95, tz + 0.1); shop.add(oil);
     bx2(tx + 0.08, tx + 0.26, 0.74, 0.78, tz - 0.08, tz + 0.08, dark);                                       // 탁자 위 짙은 상자
     // 벽등 불빛
-    for (const [x, z] of [[-4.6, -2.55], [4.6, -3.75], [4.6, 1.8]]) { const l = new THREE.PointLight(0xffb066, 0.9, 1.8, 2); l.position.set(x, 2.15, z); shop.add(l); }
+    // 벽등 둘레에 번지는 빛: 조명 대신 벽에 붙인 둥근 빛 판(렉 줄이기)
+    { const gt = canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,190,120,.55)'); gr.addColorStop(0.45, 'rgba(255,170,100,.18)'); gr.addColorStop(1, 'rgba(255,160,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+      const gm = new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      for (const [x, z] of [[-4.6, -2.55], [4.6, -3.75], [4.6, 1.8]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), gm); q.position.set(x < 0 ? ROOM.x0 + 0.03 : ROOM.x1 - 0.03, 2.1, z); q.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; shop.add(q); noAO.push(q); } }
   }
   let innerPanel;
   // 정면 벽의 안쪽 면도 바깥 석재가 그대로 보여서, 창·문 구멍을 낸 월넛 판을 안쪽에 한 겹 댐(좌표를 x로 뒤집어 만들고 y축으로 돌려 안쪽을 보게)
@@ -1022,7 +1027,6 @@ let kind = 1;
       const paper = new THREE.MeshStandardMaterial({ color: 0xf0d2a8, emissive: new THREE.Color(1, 0.55, 0.2), emissiveIntensity: 0.55, roughness: 0.9 });
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.26), paper); lamp.position.set(cx - 0.1, 1.31, NZ + 0.18); shop.add(lamp); noAO.push(lamp);
       const ll = new THREE.PointLight(0xff7a26, 0.45, 1.0, 2); ll.position.set(cx - 0.1, 1.35, NZ + 0.45); shop.add(ll);       // 종이 등불 빛
-      const ll2 = new THREE.PointLight(0xff8a30, 0.35, 0.8, 2); ll2.position.set(cx - r + 0.18, 1.45, NZ + 0.3); shop.add(ll2);  // 왼쪽 벽을 물들이는 작은 불(화분 뒤)
       box(cx + 0.1, cx + 0.42, 1.16, 1.42, NZ + 0.05, NZ + 0.3, solid([0.09, 0.06, 0.04], 0.5));                               // 짙은 나무 상자
       box(cx + 0.14, cx + 0.38, 1.2, 1.38, NZ + 0.302, NZ + 0.305, solid([0.04, 0.03, 0.025], 0.4));                            // 상자 앞 짙은 그물(스피커처럼)
       cyl(0.05, 0.04, 0.09, cx - 0.62, 1.16, NZ + 0.22, solid([0.35, 0.2, 0.12], 0.7)); leaves(cx - 0.62, 1.27, NZ + 0.22, 9, 0.045, leafM);   // 작은 토분과 잎
@@ -1047,7 +1051,7 @@ let kind = 1;
       for (const y of [0.7, 1.0, 1.3]) for (let i = 0; i < 3; i++) box(2.33 + i * 0.29, 2.58 + i * 0.29, y + 0.03, y + 0.27, BZ + 0.3, BZ + 0.33, cub);   // 칸 안쪽(조금 어둡게)
       for (const [x, y, c] of [[2.42, 1.03, [0.5, 0.3, 0.2]], [2.75, 0.74, [0.2, 0.3, 0.45]], [3.02, 1.33, [0.7, 0.6, 0.3]], [2.45, 1.34, [0.3, 0.45, 0.3]]]) box(x, x + 0.12, y, y + 0.13, BZ + 0.08, BZ + 0.22, solid(c, 0.6));
       cyl(0.07, 0.06, 0.12, 2.9, 1.6, BZ + 0.16, wf); leaves(2.9, 1.74, BZ + 0.16, 12, 0.06, solid([0.3, 0.45, 0.22], 0.8));     // 선반 위 화분
-      const wl = new THREE.PointLight(0xeaf1ff, 1.3, 1.6, 2); wl.position.set(2.1, 2.3, BZ + 0.45); shop.add(wl);                   // 흰 방을 환하게(가게 쪽으로는 거의 안 닿음)
+      // 흰 방은 스스로 밝은 칠(whiteRoom의 emissive)로 충분해 조명은 뺌(렉 줄이기)                   // 흰 방을 환하게(가게 쪽으로는 거의 안 닿음)
       // 모니터 놓인 흰 책상(실사: 카운터 왼쪽, 바 의자 뒤)과 왼쪽 커튼 뒤 흰 기둥
       box(0.92, 1.3, 0.9, 0.93, 2.45, 2.75, wf); for (const x of [0.93, 1.26]) box(x, x + 0.03, 0, 0.9, 2.47, 2.73, wf);
       box(0.98, 1.26, 0.96, 1.16, 2.52, 2.54, solid([0.05, 0.05, 0.05], 0.3)); box(1.1, 1.14, 0.93, 0.96, 2.53, 2.57, solid([0.05, 0.05, 0.05], 0.3));
@@ -1186,6 +1190,23 @@ let kind = 1;
     noAO.push(part(w - 2 * t, h - t - 0.12, w / 2, 0.12 + (h - t - 0.12) / 2, gl, 0.01));
     part(0.025, 0.9, w - 0.12, 1.05, M.brass, 0.03).position.z = 0.06;                             // 세로 손잡이
     door.position.z = ROOM.z1 + 0.22;
+  }
+  // 2026-12-03 렉 줄이기: 코드로 만든 움직이지 않는 상자·원기둥(띠, 의자, 가게 앞 소품, 창 너머 소품)을 재질별로 한 덩어리로 합쳐 그리기 횟수를 줄임
+  {
+    const groups = new Map(), drop = [];
+    shop.updateMatrixWorld(true);
+    for (const o of [...shop.children]) {
+      if (!o.isMesh || o.name || o.material.transparent || noAO.includes(o) || o.geometry.attributes.uv1 || !o.visible || o.material.onBeforeCompile?.toString().includes('uCubK')) continue;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      g.applyMatrix4(o.matrixWorld);
+      const key = o.material.uuid + (o.castShadow ? 's' : '');
+      if (!groups.has(key)) groups.set(key, { m: o.material, cast: o.castShadow, list: [] });
+      groups.get(key).list.push(g); drop.push(o);
+    }
+    for (const { m, cast, list } of groups.values()) { if (list.length < 2) { drop.splice(drop.findIndex((d) => d.material === m && d.castShadow === cast), 1); continue; } const mm = new THREE.Mesh(mergeGeometries(list), m); mm.castShadow = cast; mm.receiveShadow = true; shop.add(mm); }
+    for (const o of drop) o.removeFromParent();
   }
   scene.add(shop);
   sign.position.set(-0.98, 4.0, ROOM.z1 + 0.6); sign.scale.set(2.3, 2.3, 1);   // 2026-12-03 짙은 회색 간판 띠 앞면(실사처럼 왼쪽으로 치우친 가는 글씨)
@@ -1558,11 +1579,12 @@ resize();
 const clock = new THREE.Clock();
 let time = 0;
 // 느린 컴퓨터에서는 화면 해상도를 한 단계씩 낮춤: 1.5초 넘게 45fps 아래로 떨어지면 0.25씩, 0.75까지
-let slow = 0;
+let slow = 0, ssaoOff = false;
 function govern(dt) {
   if (document.hidden) return;
   slow = dt > 1 / 45 ? slow + dt : Math.max(0, slow - dt * 0.5);
   const pr = renderer.getPixelRatio();
+  if (slow > 1.0 && ssao.enabled && !ssaoOff) { slow = 0; ssaoOff = true; ssao.enabled = false; return; }   // 2026-12-03 느리면 먼저 그늘(SSAO)을 끔: 화면 전체를 한 번 더 그리는 가장 무거운 후처리
   if (slow > 1.5 && pr > 0.75) { slow = 0; renderer.setPixelRatio(Math.max(0.75, pr - 0.25)); composer.setPixelRatio(renderer.getPixelRatio()); dispatchEvent(new Event('resize')); }
 }
 function frame() {
@@ -1571,6 +1593,7 @@ function frame() {
   if (!active) return;
   govern(dt);
   update(dt);
+  if (tweens.length || shadowFrames > 0) { renderer.shadowMap.needsUpdate = true; shadowFrames = Math.max(0, shadowFrames - 1); }   // 병이 날아가거나 문이 열리는 동안만
   composer.render();
 }
 // 점검용: 화면이 가려져 프레임이 멈춰 있을 때 시간을 직접 흘려 봄
