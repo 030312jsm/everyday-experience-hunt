@@ -1528,6 +1528,7 @@ function hoverAt(e) {
   onHover(k, e.clientX, e.clientY);
 }
 canvas.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary) return;   // 2026-12-03 터치 화면: 두 번째 손가락은 무시
   if (pickOn) { hoverAt(e); if (hoverKind === kind) pick(kind); else if (hoverKind) preview(hoverKind); return; }
   if (touchOn && !busy && handAt(e)) { hand.on = true; canvas.setPointerCapture(e.pointerId); onStep(step, 'press'); }
 });

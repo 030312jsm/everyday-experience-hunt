@@ -3,7 +3,7 @@
   --serif:Hahmlet,"Noto Serif KR",serif;--latin:"Bodoni Moda",Georgia,serif;--sans:"IBM Plex Sans KR",system-ui,sans-serif;
 }
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{height:100%;overflow:hidden}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}   /* 터치 화면에서 당겨도 화면이 튀지 않게 */
 body{font-family:var(--sans);color:var(--cream);background:var(--night);-webkit-font-smoothing:antialiased;word-break:keep-all;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .sr{position:fixed;left:50%;top:50%;width:1px;height:1px;opacity:0;pointer-events:none}

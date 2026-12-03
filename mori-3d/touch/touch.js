@@ -1379,11 +1379,14 @@ function seaAt(e) {
   return onFloor || takeHit(ray.ray.intersectPlane(plane, hit));                                    // 아직 답이 없으면 평평한 판으로 먼저 판정
 }
 canvas.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary) return;                                                            // 2026-12-03 터치 화면: 두 번째 손가락은 무시(한 손가락으로 쓸고 누름)
+  if (e.pointerType !== 'mouse') body.classList.remove('in');                          // 손가락으로 만질 때는 물방울 커서를 숨김
   audio();                                                                             // 병을 바꿔 새로 불린 화면에서도 첫 손길에 효과음이 켜짐
   if (state === 'sealed' && nearCork(e)) { open(); return; }                           // 다시 담은 뒤 병을 누르면 다시 펼쳐짐
   if (state === 'open' && seaAt(e)) { pressed = true; canvas.setPointerCapture(e.pointerId); if (PRESS) sfx(PRESS, { gain: WAVE ? 0.4 : POOL ? 0.5 : MOSS ? 0.42 : 0.45, at: WAVE ? Math.random() * 10 : 0, dur: WAVE ? 0.3 : undefined, rate: POOL ? 0.7 + Math.random() * 0.65 : KIND === 3 ? 0.92 + Math.random() * 0.16 : undefined, pan: panAt(hit) }); }   // 물방울은 누를 때마다 음높이가 달라짐
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (!e.isPrimary) return;
   if (state === 'sealed') {
     if (dragY === null) { body.classList.toggle('grab', nearCork(e)); return; }
     const dy = Math.min(0, e.clientY - dragY); pull = Math.min(1, -dy / 95);
@@ -1401,6 +1404,11 @@ const lift = (e) => {
   if (Math.abs(dy) < 6) { hint.classList.remove('nudge'); void hint.offsetWidth; hint.classList.add('nudge'); }
 };
 canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+// 터치 화면(터치 맥북·아이패드): 만지는 동안 페이지가 밀리거나 확대되지 않게, 길게 눌러도 메뉴가 뜨지 않게. 사파리는 손을 뗄 때(touchend)에만 소리를 켤 수 있어 그때도 한 번 더 켬
+canvas.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('gesturestart', (e) => e.preventDefault());
+addEventListener('touchend', () => audio(), { passive: true });
 canvas.addEventListener('pointerleave', () => { fresh = true; onFloor = false; });
 
 // ── 물방울 커서(마우스일 때만) ─────────────────────────────────────────
