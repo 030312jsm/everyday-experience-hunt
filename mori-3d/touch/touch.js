@@ -10,7 +10,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 const X = S.X, { scene, camera, renderer, cam, tween, camTo, jars, TOP, GLSL } = X;
 const $ = (s) => document.querySelector(s);
 const canvas = $('#gl'), hint = $('#hint'), again = $('#again'), muteBtn = $('#mute'), body = document.body;
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, Q = calm ? 0.25 : 1;   // Q: 연출 길이 배율
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let Q = calm ? 0.25 : 1;   // Q: 연출 길이 배율(가게에서 바로 넘어오면 잠깐 거의 0으로 줄여 풍경부터 보여 줌)
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const out3 = (k) => 1 - Math.pow(1 - k, 3);
 
@@ -1295,6 +1295,11 @@ async function reseal() {
 }
 // 병이 받침에 놓이면 기계가 읽고 곧바로 주변이 바뀜. 위의 병 이름으로 바꿔 들어온 경우엔 새 병이 받침에 내려앉는 것부터 보여 줌
 (async () => {
+  if (window.__moriDirect) {                                                         // 2026-12-03: 가게(실사)에서 '풍경 펼치기'로 오면 3D 카운터·병 장면 없이 바로 풍경
+    await new Promise((r) => setTimeout(r, 0));                                       // 모듈(소리 등)이 다 준비된 뒤에 엶
+    const q0 = Q; Q = 0.25; await open(); Q = q0;                                    // 줄인 움직임 모드와 같은 배율(검증된 길)로 흰 막 뒤에서 빨리 펼침
+    dispatchEvent(new Event('mori-open')); return;
+  }
   if (!window.__moriSmooth) {
     const g1 = J.g.position.clone(), from = V(g1.x + 0.28, g1.y + 0.2, g1.z + 0.12);
     J.g.position.copy(from);
@@ -1376,7 +1381,7 @@ function seaAt(e) {
 canvas.addEventListener('pointerdown', (e) => {
   audio();                                                                             // 병을 바꿔 새로 불린 화면에서도 첫 손길에 효과음이 켜짐
   if (state === 'sealed' && nearCork(e)) { open(); return; }                           // 다시 담은 뒤 병을 누르면 다시 펼쳐짐
-  if (state === 'open' && seaAt(e)) { pressed = true; canvas.setPointerCapture(e.pointerId); if (!QUIET) sfx(WAVE ? 'sandscratch' : 'press_moss', { gain: WAVE ? 0.4 : 0.42, at: WAVE ? Math.random() * 10 : 0, dur: WAVE ? 0.3 : undefined, pan: panAt(hit) }); }
+  if (state === 'open' && seaAt(e)) { pressed = true; canvas.setPointerCapture(e.pointerId); if (PRESS) sfx(PRESS, { gain: WAVE ? 0.4 : POOL ? 0.5 : MOSS ? 0.42 : 0.45, at: WAVE ? Math.random() * 10 : 0, dur: WAVE ? 0.3 : undefined, rate: POOL ? 0.7 + Math.random() * 0.65 : KIND === 3 ? 0.92 + Math.random() * 0.16 : undefined, pan: panAt(hit) }); }   // 물방울은 누를 때마다 음높이가 달라짐
 });
 canvas.addEventListener('pointermove', (e) => {
   if (state === 'sealed') {
@@ -1581,10 +1586,13 @@ X.hooks.push((dt, time) => {
 // 효과음은 CC0와 Pixabay Content License(출처 표기 없이 사용 가능). 파일과 원본 주소는 sound/출처.md
 // 손이 닿는 소리와 한 번씩 나는 소리는 화면에서 닿은 쪽(왼쪽·오른쪽)에서 들림
 const VOL = 0.6;
-const QUIET = !WAVE && !MOSS;   // 이불·고인 물도 아직 소리 없음: 후보를 먼저 들려주고 고른 뒤 넣기로 함
-const NEWK = BLANKET || POOL;   // 구름은 쏟을 때·쓸 때·누를 때 소리를 내지 않음(천 스치는 소리도, 바람 잡음도 사용자가 "어울리지 않는다"고 함). 낮은 배경 바람만 남김
-const RUB = WAVE ? 'sandscratch' : MOSS ? 'rub_moss' : '', AMB = WAVE ? 'amb_wave' : MOSS ? 'amb_moss' : NEWK ? '' : 'amb_cloud';   // 쓸 때 소리, 배경 소리(배경은 크기를 −24 LUFS로 맞춘 Freesound CC0 녹음)
-const SND = ['drip', 'swell', 'reseal', ...(AMB ? [AMB] : []), ...(WAVE ? [RUB, 'sandpour'] : MOSS ? [RUB, 'waterpour', 'press_moss'] : [])];   // 이 촉감에 쓰는 것만 받음
+// 2026-12-03 사용자가 후보를 듣고 고름(work/mori-web/review/sound/pick.html): 배경음은 모든 촉감에서 뺌.
+// 이불: 쓸 때 이불 스치는 녹음 넷을 섞음, 누를 때 소리 없음 / 구름: 누를 때 쿠션을 꾹 누르는 소리 하나만 / 달그늘 물결: 쓸 때 물 휘젓는 녹음 넷을 섞음, 누를 때 물방울(누를 때마다 음높이를 바꿈)
+const QUIET = false;
+const RUB = WAVE ? 'sandscratch' : MOSS ? 'rub_moss' : '', AMB = '';   // 한 파일을 반복하는 쓸기(파도·이끼)
+const RUBMIX = BLANKET ? ['rub_blanket_1', 'rub_blanket_2', 'rub_blanket_3', 'rub_blanket_4'] : POOL ? ['rub_pool_1', 'rub_pool_2', 'rub_pool_3', 'rub_pool_4'] : [];   // 여러 녹음을 잘게 섞어 쓰는 쓸기(반복이 안 느껴지게)
+const PRESS = WAVE ? 'sandscratch' : MOSS ? 'press_moss' : POOL ? 'press_pool' : BLANKET ? '' : 'squeeze_cloud';
+const SND = ['drip', 'swell', 'reseal', ...RUBMIX, ...(PRESS && PRESS !== RUB ? [PRESS] : []), ...(WAVE ? [RUB, 'sandpour'] : MOSS ? [RUB, 'waterpour'] : [])];   // 이 촉감에 쓰는 것만 받음
 let AC = null, master, tPan, tGain, tLP, ambGain, muted = !!window.moriBgm?.muted;   // 가게에서 소리를 꺼 두었으면 그대로 이어받음
 const buf = {};
 function audio() {
@@ -1614,12 +1622,27 @@ function sfx(n, o = {}) {
   if (o.fade) { g.gain.setValueAtTime(v, t + o.fade[0]); g.gain.linearRampToValueAtTime(0.0001, t + o.fade[0] + o.fade[1]); }
   s.connect(g); g.connect(out(o.pan)); s.start(t, o.at || 0, o.dur);
 }
+// 섞어 쓰는 쓸기: 고른 녹음 여럿에서 0.5~1.3초 조각을 무작위 자리·조금 다른 빠르기로 꺼내, 앞뒤를 부드럽게 겹쳐 이어 붙임(같은 구간이 되풀이되는 느낌이 없게)
+let grainAt = 0;
+function grains(rub) {
+  const t = AC.currentTime, have = RUBMIX.filter((n) => buf[n]);
+  if (!have.length || rub < 0.02) { grainAt = Math.max(grainAt, t); return; }
+  while (grainAt < t + 0.12) {
+    const b = buf[have[Math.random() * have.length | 0]], len = Math.min(b.duration * 0.9, 0.5 + Math.random() * 0.8), at = Math.random() * Math.max(0.01, b.duration - len);
+    const s = AC.createBufferSource(), g = AC.createGain(), t0 = Math.max(grainAt, t), fi = len * 0.35;
+    s.buffer = b; s.playbackRate.value = 0.94 + Math.random() * 0.12;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.9 + Math.random() * 0.2, t0 + fi); g.gain.setValueAtTime(1, t0 + len - fi); g.gain.linearRampToValueAtTime(0, t0 + len);
+    s.connect(g); g.connect(tLP); s.start(t0, at, len + 0.05);
+    grainAt = t0 + len * (0.55 + Math.random() * 0.1);
+  }
+}
 function sound(time) {
   if (!AC) return; const t = AC.currentTime, on = state === 'open';
   const rub = on ? Math.min(0.9, speed / 2.2) + (pressed ? 0.12 : 0) : 0;            // 빨리 쓸수록 크게
-  tGain.gain.setTargetAtTime(rub * (WAVE ? 1 : MOSS ? 0.7 : 0.45), t, 0.08);   // 구름은 쓸 때도 조용하게
+  if (RUBMIX.length) grains(rub);
+  tGain.gain.setTargetAtTime(rub * (WAVE ? 1 : MOSS ? 0.7 : BLANKET ? 0.55 : POOL ? 0.6 : 0), t, 0.08);   // 구름은 쓸 때 소리 없음
   if (on) tPan.pan.setTargetAtTime(panAt(cur), t, 0.06);
-  tLP.frequency.setTargetAtTime(MOSS ? 2200 + speed * 1500 : WAVE ? 5000 : 2500 + speed * 2500, t, 0.1);   // 빨리 쓸수록 밝게
+  tLP.frequency.setTargetAtTime(MOSS ? 2200 + speed * 1500 : WAVE ? 5000 : BLANKET ? 1800 + speed * 1800 : 2500 + speed * 2500, t, 0.1);   // 빨리 쓸수록 밝게
   let amb = seaU.uSky.value * (WAVE ? 0.4 : MOSS ? 0.45 : 0.2);   // 가게가 녹아 밤하늘이 드러나는 만큼만 서서히 올라옴
   if (WAVE && seaU.uSky.value) { const u = (time / 8.5) % 1; amb *= 0.65 + (u < 0.28 ? 0.5 * (u / 0.28) : u < 0.8 ? 0.5 * (1 - (u - 0.28) / 0.52) : 0); }   // 화면의 파도가 밀려올 때 조금 커짐
   ambGain.gain.setTargetAtTime(amb, t, 1.4);

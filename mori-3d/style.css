@@ -13,6 +13,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #gl.touch{touch-action:none}
 #real{position:fixed;inset:0;z-index:0;pointer-events:none;background:#08070a;transition:opacity 1s}
 #real.off{opacity:0}
+#real.dive{z-index:4}
+#real.dive .cam{animation:none;transform-origin:var(--hx) var(--hy);transform:scale(3.4);filter:brightness(5) saturate(.4);transition:transform 1s cubic-bezier(.55,0,.85,.35),filter 1s ease-in}
 #real .cam,#real .cam>*{position:absolute;inset:0;width:100%;height:100%}
 #real .cam>*{object-fit:cover}
 /* 사진이 멈춰 있지 않게 아주 느린 카메라 움직임(레퍼런스: 방마다 천천히 둘러보는 카메라). 영상·사진이 한 겹 안에 있어 같이 움직이므로 이음매가 안 생김 */
@@ -23,8 +25,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #real .cam>video{visibility:hidden}
 #real .cam>video.on{visibility:visible}
 #real .cam>img.top{opacity:0}
-#real .cam>canvas.touchsurf{opacity:0;transition:opacity .4s}
-#real .cam>canvas.touchsurf.on{opacity:1}
 #bar .mark,#stage{transition:opacity .6s}
 body.sign #bar .mark,body.sign #stage{opacity:0}
 main{position:fixed;inset:0;z-index:1;pointer-events:none}
@@ -55,8 +55,8 @@ main a,main button{pointer-events:auto}
 /* 둘러보기 */
 #store{position:absolute;inset:0}
 #store::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;transition:opacity 1s;background:radial-gradient(ellipse 62% 60% at 50% 46%,rgba(8,6,5,0) 40%,rgba(8,6,5,.72));opacity:.75}
-#store.d3::before{opacity:1;background:radial-gradient(ellipse 60% 64% at 50% 52%,rgba(8,6,5,0) 28%,rgba(8,6,5,.86))}   /* 04부터 3D: 앞 실사 사진처럼 가장자리를 어둡게 */
-#store.stage::before{opacity:1;background:linear-gradient(90deg,rgba(8,6,5,.62),rgba(8,6,5,0) 42%),radial-gradient(ellipse 30% 50% at 50% 46%,rgba(8,6,5,0) 35%,rgba(8,6,5,.88))}
+#store.d3::before{opacity:1;background:radial-gradient(ellipse 70% 72% at 50% 52%,rgba(8,6,5,0) 45%,rgba(8,6,5,.55))}   /* 3D 장면: 실사 사진(img/store)처럼 가장자리만 살짝 어둡게(2026-12-03 3D만 쓰면서 옅게) */
+#store.stage::before{opacity:1;background:linear-gradient(90deg,rgba(8,6,5,.55),rgba(8,6,5,0) 34%),radial-gradient(ellipse 70% 72% at 50% 52%,rgba(8,6,5,0) 45%,rgba(8,6,5,.5))}   /* 병 고르기: 실사처럼 선반이 보이게, 왼쪽 글만 읽히게(2026-12-03) */
 #store::after{content:"";position:absolute;inset:auto 0 0 0;height:34vh;z-index:-1;pointer-events:none;background:linear-gradient(to top,rgba(8,6,5,.75),rgba(8,6,5,0))}
 #stage{position:absolute;left:50%;top:68px;transform:translateX(-50%);text-align:center;white-space:nowrap}
 #stage i{display:block;font-style:normal;font-family:var(--latin);font-size:13px;letter-spacing:.1em;color:var(--cream2)}
@@ -101,7 +101,6 @@ main a,main button{pointer-events:auto}
 #spot:hover span{background:rgba(14,11,9,.8)}
 #spots.flip #spot span{left:auto;right:44px}
 #spots.card #spot span{display:none}
-#spots.nodot #spot{display:none}
 #tag{display:none;position:absolute;left:calc(var(--x) + var(--dx,52px));top:var(--y);transform:translateY(-50%);width:min(310px,80vw);pointer-events:auto;background:rgba(14,11,9,.58);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(239,229,212,.16);padding:22px 24px 24px}
 #spots.card #tag{display:block}
 #spots.flip #tag{left:auto;right:calc(100% - var(--x) + var(--dx,52px))}

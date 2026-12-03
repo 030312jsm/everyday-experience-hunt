@@ -1,6 +1,5 @@
 // 가게 앞 → 둘러보기 → 병 고르기 → 기계에 올리기 → 병 열어 쏟기(touch/)
 import * as S from './store.js';
-import { makeRealTouch } from './realtouch.js';
 
 const $ = (s) => document.querySelector(s);
 const hero = $('#hero'), store = $('#store'), stepsEl = $('#steps'), cap = $('#cap'), choices = $('#choices');
@@ -28,7 +27,7 @@ function jarButtons(fn) {
   for (let k = 1; k <= 5; k++) {
     const b = document.createElement('button');
     b.type = 'button'; b.innerHTML = `<i>${S.KINDS[k].no}</i>${S.KINDS[k].name}`;
-    b.classList.toggle('on', (S.getStep() === 2 || S.getStep() === 6) && k === S.getKind());
+    b.classList.toggle('on', S.getStep() === 2 && k === S.getKind());
     b.onclick = () => fn(k);
     choices.appendChild(b);
   }
@@ -41,8 +40,8 @@ function openLink(n) {
 
 function render(n, ev) {
   if (touching) return;   // 촉감 화면으로 넘어가면 가게 안내판(단계·목록·문구)은 이미 없음
-  if (ev === 'scan') { show('병을 읽는 중', S.getKind(), false); open.hidden = true; if (n === 6) { jarButtons(S.swap); surf.hide(); paint(still(3), 450); setSpot(6); } else choices.innerHTML = ''; return; }
-  if (ev === 'known') { show('인식됨', S.getKind(), true); if (n === 6) { jarButtons(S.swap); setSpot(6); refill(); } openLink(n); return; }
+  if (ev === 'scan') { show('병을 읽는 중', S.getKind(), false); open.hidden = true; choices.innerHTML = ''; return; }
+  if (ev === 'known') { show('인식됨', S.getKind(), true); openLink(n); return; }
   if (ev === 'press') { hint.hidden = true; return; }
   if (ev === 'preview') { jarButtons(S.preview); showPick(true); if (rStep === 2) { paint(still(2), 450); setSpot(2); } return; }
   realStep(n);
@@ -51,16 +50,14 @@ function render(n, ev) {
   choices.innerHTML = '';
   if (n === 2) jarButtons(S.preview);
   showPick(n === 2);
-  if (n === 6) jarButtons(S.swap);
   if (n >= 4) show('인식됨', S.getKind(), true); else if (n !== 2) readout.hidden = true;
   openLink(n);
-  hint.hidden = !(n === 5 || n === 6);
-  hint.textContent = n === 5 ? '홈을 누른 채 움직여 보기' : '병을 바꾼 뒤 다시 만져 보기';
+  hint.hidden = true;
   $('#stepno').textContent = pad(n + 1); $('#steptitle').textContent = S.STEPS[n].t; $('#count').textContent = `${pad(n + 1)} / ${pad(LAST + 1)}`;
   store.classList.toggle('stage', n === 2);                                         // 병을 고를 때는 진열대만 밝게
-  store.classList.toggle('d3', n > REAL_LAST);                                      // 3D 구간은 앞 실사 사진처럼 가장자리를 어둡게
+  store.classList.toggle('d3', !VIDEO || n > REAL_LAST);                                      // 3D 구간은 앞 실사 사진처럼 가장자리를 어둡게
   side(prev, n > 0 && pad(n), n > 0 && S.STEPS[n - 1].t);                          // 왼쪽 가운데: 지난 단계
-  side(next, n === LAST ? '01' : pad(n + 2), n === LAST ? '처음으로' : n === 2 ? '이 병으로' : S.STEPS[n + 1].t);   // 오른쪽 가운데: 다음 단계
+  side(next, n === LAST ? '' : pad(n + 2), n === LAST ? '이 병의 풍경 펼치기' : n === 2 ? '이 병으로' : S.STEPS[n + 1].t);   // 오른쪽 가운데: 다음 단계(마지막은 그 병의 풍경으로)
 }
 const pad = (n) => String(n).padStart(2, '0');
 // ── 실사 장면(촉감을 느끼기 전까지): 첫 화면·01 문 앞·02 홀·03 병 고르기·04 기계에 올리기·05 인식은 사진,
@@ -71,9 +68,11 @@ const real = $('#real'), cam = real.querySelector('.cam'), rImg = cam.querySelec
 const vids = [...cam.querySelectorAll('video')];
 // 단계 사이 영상: f는 n-1→n으로 가는 영상, b는 n→n-1로 되돌아가는 영상(f를 거꾸로 돌린 것). data-k가 있으면 그 병 전용(병이 같이 움직이거나 홈이 그 촉감으로 차오름)
 const clipFor = (cls, n) => cam.querySelector(`video.${cls}[data-n="${n}"][data-k="${NAME[S.getKind()]}"]`) || cam.querySelector(`video.${cls}[data-n="${n}"]:not([data-k])`);
-const REAL_LAST = 6;                                                            // 06 손 넣기·07 병 바꾸기도 실사(홈 속만 realtouch.js로 만짐)
-const still = (n) => `img/store/${['front', 'hall', 'jar', 'seat', 'fill', 'fill', 'fill'][n]}${n > 1 ? '_' + NAME[S.getKind()] : ''}.webp`;
-const surf = makeRealTouch(cam, () => { hint.hidden = true; });
+const REAL_LAST = 4;
+// 2026-12-03 Higgsfield 실사 사진·영상 덮개를 끄고 3D 가게만 보여 줌(3D를 실사 장면에 맞춰 다시 만듦). 장면 위 버튼·카드는 3D 물건 자리에 붙임. 다시 켜려면 true
+const VIDEO = false;
+if (!VIDEO) real.classList.add('off');   // 첫 화면부터 3D(실사 hero 사진도 끔)
+const still = (n) => `img/store/${['front', 'hall', 'jar', 'seat', 'fill'][n]}${n > 1 ? '_' + NAME[S.getKind()] : ''}.webp`;
 let rStep = -1, rTok = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // 사진 바꾸기: 같은 장면의 다음 프레임이면 바로 바꿔 끼우고(ms=0), 같은 자리에서 병 속·홈 속만 바뀔 때만 위 겹으로 짧게 겹침.
@@ -103,37 +102,30 @@ async function realStep(n) {
   document.body.classList.toggle('sign', n === 0);                                 // 문 앞 사진은 간판 mori가 위 가운데에 와서 로고·단계 표시를 잠깐 숨김
   const playing = vids.find((v) => v.classList.contains('on'));
   vids.forEach((v) => { v.onended = null; v.pause(); });
-  real.classList.toggle('off', n > REAL_LAST);
+  real.classList.toggle('off', !VIDEO || n > REAL_LAST);
   setSpot(n);
-  if (n < 5 || n > REAL_LAST) surf.hide();
+  if (!VIDEO) return;
   if (n > REAL_LAST) { if (playing) playing.classList.remove('on'); return; }
   const v = (n === from + 1 && clipFor('f', n)) || (n === from - 1 && clipFor('b', from));
   if (playing && playing !== v) { await paint(still(from)); playing.classList.remove('on'); }   // 도는 중에 다른 단계로: 원래 자리 사진으로 바꿔 끼우고 시작
   if (!v) {
     const same = from >= 2 && from <= REAL_LAST && n >= 2;                         // 병 고르기~인식 사이는 같은 자리라 병 속·홈 속만 바뀜
     await paint(still(n), n === 4 && from === 3 ? 2400 : same ? 450 : 0);
-    if (my === rTok) { spots.classList.add('on'); if (n >= 5) surf.show(still(n), NAME[S.getKind()]); }
+    if (my === rTok) spots.classList.add('on');
     return;
   }
   spots.classList.remove('on');                                                    // 영상이 도는 동안은 장면 위 버튼을 숨김
   await clip(v, still(n), my);
   if (my === rTok) spots.classList.add('on');
 }
-// 07 병 바꾸기: 새 병이 자리에 놓인 사진 → 그 병 전용 차오름 영상이 있으면 틀고, 없으면 천천히 겹쳐 홈을 채운 뒤 다시 만질 수 있게
-async function refill() {
-  const my = ++rTok, v = clipFor('f', 4);
-  if (v) await clip(v, still(6), my); else await paint(still(6), 2400);
-  if (my === rTok && rStep === 6) { surf.show(still(6), NAME[S.getKind()]); setSpot(6); }
-}
 // ── 장면 위 버튼·떠 있는 카드(레퍼런스: omnyalab의 Claude+Higgsfield 타워 분양 사이트 — 실사 장면 속 층 자리에 붙은 표시와 유리 카드).
 //    다음 단계로 가는 길을 사진 속 물건(문, 병 벽, 받침 위 병, 기계 홈)에 바로 붙임. 아래 버튼(←/→)은 그대로 둠 ──
-const SPOT = [[550, 360], [864, 200], [629, 330, 120], [664, 312], [664, 312, -190], [664, 312, -230], [664, 312, -230]];   // 사진(1280×720) 속 자리: 문, 병 벽, 받침 위 병, 기계 홈, 차오른 홈. 셋째 값은 카드를 물건에서 띄울 거리(음수면 왼쪽: 홈 오른쪽 병을 가리지 않게)
-const SPOT_LABEL = ['문 열고 들어가기', '선반에서 병 고르기', '', '기계에 병 읽히기', '', '', ''];
+const SPOT = [[550, 360], [864, 200], [629, 330, 120], [664, 312], [664, 312, -190]];   // 사진(1280×720) 속 자리: 문, 병 벽, 받침 위 병, 기계 홈, 차오른 홈. 셋째 값은 카드를 물건에서 띄울 거리(음수면 왼쪽: 홈 오른쪽 병을 가리지 않게)
+const SPOT_LABEL = ['문 열고 들어가기', '선반에서 병 고르기', '', '기계에 병 읽히기', ''];
 const spots = $('#spots'), spotB = $('#spot'), tag = $('#tag');
 function act(label, fn, ghost) { const b = document.createElement('button'); b.type = 'button'; b.className = ghost ? 'ghost' : 'cta'; b.textContent = label; b.onclick = fn; return b; }
 function setSpot(n) {
-  const on = n >= 0 && n <= REAL_LAST, card = n === 2 || n >= 4;
-  spots.classList.toggle('nodot', n >= 5);                                         // 06·07은 홈 자체를 누르므로 점은 숨김
+  const on = n >= 0 && n <= REAL_LAST, card = n === 2 || n === 4;
   spots.classList.toggle('on', on); spots.classList.toggle('card', on && card); store.classList.toggle('tagged', on && card);
   if (!on) return;
   spotB.querySelector('span').textContent = SPOT_LABEL[n];
@@ -141,22 +133,21 @@ function setSpot(n) {
   spotB.onclick = () => next.click();
   if (!card) return;
   const k = S.getKind(), K = S.KINDS[k];
-  tag.querySelector('small').textContent = n === 2 ? 'NO.' : n === 4 ? '인식됨 · NO.' : '홈을 눌러 보기 · NO.';
+  tag.querySelector('small').textContent = n === 2 ? 'NO.' : '인식됨 · NO.';
   tag.querySelector('i').textContent = K.no;
   tag.querySelector('b').textContent = K.name;
   tag.querySelector('p').textContent = K.sense;
   tag.querySelector('.acts').replaceChildren(...(n === 2
     ? [act('이 병으로', () => next.click())]
-    : n === 4 ? [act('손 넣어 보기', () => next.click()), act('이 병의 풍경 펼치기', () => open.click(), true)]
-    : n === 5 ? [act('다른 병으로 바꿔 보기', () => next.click()), act('이 병의 풍경 펼치기', () => open.click(), true)]
-    : [act('이 병의 풍경 펼치기', () => open.click()), act('처음으로', () => next.click(), true)]));
+    : [act('이 병의 풍경 펼치기', () => open.click()), act('다른 병 고르기', () => S.go(2), true)]));
 }
 (function place() {                                                                // 사진이 천천히 움직여도(.cam) 버튼이 물건 자리에 붙어 있게 매 프레임 자리를 다시 잼
-  if (!real.isConnected) return;                                                   // 촉감 화면으로 넘어가면 멈춤
+  if (!real.isConnected) return;                                                   // 촉감 화면으로 넘어가면 멈춤(3D만 쓸 때도 real은 남아 있다가 촉감 화면에서 지워짐)
   requestAnimationFrame(place);
   const p = SPOT[rStep]; if (!p || !spots.classList.contains('on')) return;
-  const w = real.clientWidth, h = real.clientHeight, s = Math.max(w / 1280, h / 720), r = cam.getBoundingClientRect(), z = r.width / w;
-  const x = r.left + ((w - 1280 * s) / 2 + p[0] * s) * z, y = r.top + ((h - 720 * s) / 2 + p[1] * s) * z;
+  let x, y, s, z = 1;
+  if (VIDEO) { const w = real.clientWidth, h = real.clientHeight, r = cam.getBoundingClientRect(); s = Math.max(w / 1280, h / 720); z = r.width / w; x = r.left + ((w - 1280 * s) / 2 + p[0] * s) * z; y = r.top + ((h - 720 * s) / 2 + p[1] * s) * z; }
+  else { const a = S.anchor(rStep); if (!a) return; [x, y] = a; s = Math.max(innerWidth / 1280, innerHeight / 720); }   // 3D 물건 자리를 따라감(카메라가 움직여도)
   spots.style.setProperty('--x', `${x.toFixed(1)}px`); spots.style.setProperty('--y', `${y.toFixed(1)}px`);
   const dx = (p[2] || 0) * s * z;
   spots.style.setProperty('--dx', `${Math.abs(dx).toFixed(1)}px`);
@@ -175,6 +166,17 @@ S.setActive(true);
 let touching = false;
 async function startTouch(k, smooth) {
   if (touching) return; touching = true;
+  // 실사에서 풍경으로: 홈 쪽으로 빨려 들 듯 확대되며 하얗게 번진 뒤(가게 css가 살아 있을 때), 흰 막을 덮고 그 뒤에서 풍경을 바로 펼쳐 두었다가 막을 걷음
+  // (Higgsfield '홈 속으로 들어가는' 영상이 생기면 이 자리에 넣을 것)
+  let flash = null;
+  if (smooth && !real.classList.contains('off')) {
+    const sp = getComputedStyle($('#spots'));
+    real.style.setProperty('--hx', sp.getPropertyValue('--x') || '50%'); real.style.setProperty('--hy', sp.getPropertyValue('--y') || '50%');
+    real.classList.add('dive'); window.__moriDirect = true;
+    await new Promise((r) => setTimeout(r, 950));
+    flash = Object.assign(document.createElement('div'), { style: 'position:fixed;inset:0;z-index:50;background:#f3ead9;transition:opacity .9s ease-out;pointer-events:none' });
+    document.body.appendChild(flash);
+  }
   real.remove();                                                                   // 촉감 화면은 3D만
   if (location.search !== `?k=${NAME[k]}`) history.pushState(null, '', `./?k=${NAME[k]}`);   // touch.js가 주소의 k로 촉감을 정함
   const syncTop = () => { try { if (parent !== window) { parent.history.replaceState(null, '', `./?k=${NAME[k]}`); parent.document.title = document.title; } } catch { /* 다른 사이트 안이면 건너뜀 */ } };
@@ -191,6 +193,10 @@ async function startTouch(k, smooth) {
   document.body.className = 'sealed';
   window.__moriSmooth = smooth;                                                   // 둘러보기에서 넘어오면 카메라가 끊기지 않고 병 앞으로 다가감
   await import('./touch/touch.js');
+  if (flash) {                                                                     // 풍경이 다 펼쳐진 뒤 흰 막을 걷음
+    const lift = () => { flash.style.opacity = 0; setTimeout(() => flash.remove(), 1000); };
+    addEventListener('mori-open', lift, { once: true }); setTimeout(lift, 6000);
+  }
   syncTop();                                                                       // touch.js가 바꾼 제목을 탭 제목에도
   const root = document.documentElement;
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('k', 'in')));   // 준비되면 어두운 덮개를 걷음(둘러보기에서 이어 들어온 경우엔 덮개 없이 그대로)
@@ -211,7 +217,7 @@ const bgm = window.moriBgm, shopMute = $('#mute');
 const showMute = () => { shopMute.textContent = bgm.muted ? '소리 켜기' : '소리 끄기'; shopMute.setAttribute('aria-pressed', bgm.muted); };
 shopMute.onclick = () => { bgm.mute(!bgm.muted); showMute(); }; showMute();
 
-next.onclick = () => { const s = S.getStep(); if (s === 2) S.pick(S.getKind()); else S.go(s < LAST ? s + 1 : 0); };
+next.onclick = () => { const s = S.getStep(); if (s === 2) S.pick(S.getKind()); else if (s === LAST) open.click(); else S.go(s + 1); };   // 05 인식 다음은 바로 풍경
 prev.onclick = () => S.go(S.getStep() - 1);
 $('#enter').onclick = () => { bgm.start(); hero.classList.add('out'); setTimeout(() => { hero.hidden = true; }, 800); store.hidden = false; S.setMode('tour'); };
 addEventListener('keydown', (e) => {
