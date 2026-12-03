@@ -54,6 +54,7 @@ function render(n, ev) {
   openLink(n);
   hint.hidden = true;
   $('#stepno').textContent = pad(n + 1); $('#steptitle').textContent = S.STEPS[n].t; $('#count').textContent = `${pad(n + 1)} / ${pad(LAST + 1)}`;
+  document.body.classList.toggle('kinds', n >= 2);                                 // 위쪽 병 목록은 선반 앞(03)부터
   store.classList.toggle('stage', n === 2);                                         // 병을 고를 때는 진열대만 밝게
   store.classList.toggle('d3', !VIDEO || n > REAL_LAST);                                      // 3D 구간은 앞 실사 사진처럼 가장자리를 어둡게
   side(prev, n > 0 && pad(n), n > 0 && S.STEPS[n - 1].t);                          // 왼쪽 가운데: 지난 단계
@@ -191,6 +192,9 @@ async function startTouch(k, smooth) {
     + '<p id="hint" role="status">기계가 병을 읽고 있어요</p><button id="uncork" type="button" class="sr">이 병의 풍경 펼치기</button><button id="again" type="button" hidden>가게로 돌아가기</button>';
   document.querySelector('#gl').insertAdjacentHTML('afterend', '<svg id="drop" width="40" height="40" viewBox="-20 -20 40 40" aria-hidden="true"><path class="halo" d="M0-11C4-5 7-1 7 3A7 7 0 0 1-7 3C-7-1-4-5 0-11Z"/><path class="b" d="M0-11C4-5 7-1 7 3A7 7 0 0 1-7 3C-7-1-4-5 0-11Z"/></svg>');
   document.body.className = 'sealed';
+  // 2026-12-03 풍경 화면에서 위의 다른 병으로 바꿔 온 경우: 가게 카운터·기계가 읽는 장면 없이 어두운 덮개 뒤에서 바로 그 병의 풍경을 펼친 뒤 덮개를 걷음
+  const switched = (() => { try { const v = sessionStorage.getItem('moriSwitch'); sessionStorage.removeItem('moriSwitch'); return !smooth && !!v; } catch { return false; } })();
+  if (switched) window.__moriDirect = true;
   window.__moriSmooth = smooth;                                                   // 둘러보기에서 넘어오면 카메라가 끊기지 않고 병 앞으로 다가감
   await import('./touch/touch.js');
   if (flash) {                                                                     // 풍경이 다 펼쳐진 뒤 흰 막을 걷음
@@ -199,10 +203,11 @@ async function startTouch(k, smooth) {
   }
   syncTop();                                                                       // touch.js가 바꾼 제목을 탭 제목에도
   const root = document.documentElement;
-  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('k', 'in')));   // 준비되면 어두운 덮개를 걷음(둘러보기에서 이어 들어온 경우엔 덮개 없이 그대로)
+  const reveal = () => requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('k', 'in')));
+  if (switched) { let done = false; const go = () => { if (!done) { done = true; reveal(); } }; addEventListener('mori-open', go, { once: true }); setTimeout(go, 5000); } else reveal();   // 준비되면 어두운 덮개를 걷음(둘러보기에서 이어 들어온 경우엔 덮개 없이 그대로)
   document.querySelectorAll('#kinds a').forEach((a) => { a.onclick = (e) => {                   // 다른 촉감으로: 어둡게 덮고 넘어감. 브금은 끊지 않고(풍경에서 꺼져 있었다면 다시 올리며) 이어 감
     e.preventDefault(); if (a.getAttribute('aria-current')) return;
-    root.classList.remove('in'); window.moriBgm?.level(1, 0.8); setTimeout(() => { location.href = a.href; }, 380);
+    root.classList.remove('in'); window.moriBgm?.level(1, 0.8); try { sessionStorage.setItem('moriSwitch', '1'); } catch { /* 저장 못 하면 예전처럼 기계 장면부터 */ } setTimeout(() => { location.href = a.href; }, 380);
   }; });
 }
 open.onclick = (e) => { e.preventDefault(); startTouch(S.getKind(), true); };

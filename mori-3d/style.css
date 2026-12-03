@@ -36,6 +36,13 @@ main a,main button{pointer-events:auto}
 #bar a,#bar button{pointer-events:auto;text-decoration:none}
 #bar nav{order:1;flex:1;display:flex;gap:22px;font-size:12px;letter-spacing:.04em}
 #bar nav a{opacity:.5;transition:opacity .2s}
+/* 2026-12-03 병 목록은 가게에 들어가 선반 앞(03)에 이르렀을 때 하나씩 천천히 나타남(들어가기 전에 고르는 버튼이 보이면 어색함) */
+#bar nav{opacity:0;visibility:hidden;transform:translateY(-6px);transition:opacity .9s ease,transform .9s ease,visibility 0s .9s}
+body.kinds #bar nav{opacity:1;visibility:visible;transform:none;transition:opacity .9s ease,transform .9s ease,visibility 0s}
+#bar nav a{transform:translateY(-4px);transition:opacity .6s ease,transform .6s ease}
+body.kinds #bar nav a{transform:none}
+body.kinds #bar nav a:nth-child(2){transition-delay:.08s}body.kinds #bar nav a:nth-child(3){transition-delay:.16s}body.kinds #bar nav a:nth-child(4){transition-delay:.24s}body.kinds #bar nav a:nth-child(5){transition-delay:.32s}
+body.kinds #bar nav a:hover{transition-delay:0s}
 #bar nav a:hover{opacity:1}
 #bar .mark{order:2;font-family:var(--latin);font-size:22px;letter-spacing:.18em;color:var(--white)}
 #mute{order:3;flex:1;text-align:right;font-size:12px;letter-spacing:.04em;padding:8px 0;opacity:.55;transition:opacity .2s}
