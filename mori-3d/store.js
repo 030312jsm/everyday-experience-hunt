@@ -10,6 +10,9 @@ import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+// 2026-12-03 가게 앞·창 너머 물건이 '도형'처럼 보이지 않게: 모서리를 살짝 둥글린 상자(빛이 모서리에 가늘게 맺힘)
+const RBox = (w, h, d, r = 0.012) => new RoundedBoxGeometry(w, h, d, 2, Math.min(r, Math.min(w, h, d) * 0.45));
 
 const $ = (s) => document.querySelector(s);
 const X = { lmI: 1.25, lmMats: [] };   // lmI: 구운 간접광 세기. 굽기 배율이 0.066→0.041로 바뀐 만큼(2.0×0.62) 낮춤(2026-11-27 고급 재질로 다시 구움)   // 다른 파일(touch/)과 조율용 손잡이. 아래쪽에서 나머지를 채움
@@ -841,7 +844,7 @@ let kind = 1;
     shop.getObjectByName('room_walls')?.traverse((o) => { if (o.isMesh && (o.material.name === 'Quarter sawn oak' || o.material.name === 'Wainscot plaster')) o.visible = false; });   // 벽 아랫단 나무 살과 판(실사는 회벽이 바닥까지, 얇은 띠와 걸레받이만)
     Object.assign(SKIN, { 'Lime and chalk': ['plaster', 2, 1, 0.92], 'Wainscot plaster': ['plaster', 2, 1, 0.92], 'Ceiling plaster': ['plaster', 2.5, 1, 0.95], 'Floor boards': ['floor', 2.4, 1, 0.55], 'Quarter sawn oak': ['oak', 1, 0.12, 0.5], 'Trim oak': ['oak', 1, 0.55, 0.55], 'Lower plaster': ['plaster', 2, 1, 0.92] });
     const trim = new THREE.MeshStandardMaterial({ name: 'Trim oak' });
-    const bx = (w, h, d, x, y, z, ry = 0, rz = 0, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); if (ry) g.rotateY(ry); const m = new THREE.Mesh(g.translate(x, y, z), trim); m.castShadow = m.receiveShadow = true; shop.add(m); return m; };
+    const bx = (w, h, d, x, y, z, ry = 0, rz = 0, rx = 0) => { const g = RBox(w, h, d, 0.008); if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); if (ry) g.rotateY(ry); const m = new THREE.Mesh(g.translate(x, y, z), trim); m.castShadow = m.receiveShadow = true; shop.add(m); return m; };
     const CH = 3.14;   // 천장 밑면
     // 아래 벽 회벽: 빼낸 나무 판 뒤 벽은 구운 빛이 그늘로 구워져 있어, 구운 빛 없이 받는 회벽 판을 한 겹 댐
     const low = new THREE.MeshStandardMaterial({ name: 'Lower plaster' });
@@ -912,7 +915,7 @@ let kind = 1;
     const glazing = new THREE.MeshStandardMaterial({ color: 0x0b0a09, transparent: true, opacity: 0.32,   // 실사처럼 유리가 짙게 비쳐 안이 한 톤 가라앉음
       roughness: 0.2, metalness: 0.2, envMapIntensity: 0.35, depthWrite: false });
     const add = (g, m, cast = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = true; shop.add(o); return o; };
-    const box = (x0, x1, y0, y1, z0, z1, m) => add(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), m);
+    const box = (x0, x1, y0, y1, z0, z1, m) => add(RBox(x1 - x0, y1 - y0, z1 - z0, 0.01).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), m);
     const Z0 = ROOM.z1 - 0.15, Z1 = ROOM.z1 + 0.28;   // 겉벽 두께(예전 Blender 겉벽과 같은 자리)
     const wall = new THREE.Shape(); wall.moveTo(-4.5, 0); wall.lineTo(12, 0); wall.lineTo(12, 7.5); wall.lineTo(-4.5, 7.5); wall.lineTo(-4.5, 0);   // 왼쪽 끝은 -4.5에서 비스듬한 모서리로(아래 CORNER)
     const hole = (x0, x1, y0, y1) => { const h = new THREE.Path(); h.moveTo(x0, y0); h.lineTo(x0, y1); h.lineTo(x1, y1); h.lineTo(x1, y0); h.lineTo(x0, y0); return h; };
@@ -969,7 +972,7 @@ let kind = 1;
     {
       const A = new THREE.Vector3(-4.5, 0, Z1 + 0.1), B = new THREE.Vector3(-5.4, 0, Z1 - 0.3), len = A.distanceTo(B);
       const g = new THREE.Group(); g.position.copy(A); g.rotation.y = Math.atan2(-(B.z - A.z), B.x - A.x); shop.add(g);   // 그룹의 +x가 A→B, -z가 길 쪽
-      const lb = (x0, x1, y0, y1, z0, z1, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+      const lb = (x0, x1, y0, y1, z0, z1, m) => { const o = new THREE.Mesh(RBox(x1 - x0, y1 - y0, z1 - z0, 0.01).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
       const gl2 = new THREE.MeshStandardMaterial({ color: 0x0b0a09, transparent: true, opacity: 0.35, roughness: 0.2, metalness: 0.2, envMapIntensity: 0.35, depthWrite: false, side: THREE.DoubleSide });
       noAO.push(lb(0, len, 0.42, W.y1, 0.04, 0.045, gl2));                                                           // 유리
       for (const x of [0.02, len * 0.5, len - 0.02]) lb(x - 0.025, x + 0.025, 0.16, W.y1, 0, 0.08, alu);              // 세로 틀
@@ -997,14 +1000,20 @@ let kind = 1;
     // 보도의 흰 입간판(아무것도 안 쓴 판 두 장이 A자로)
     const board = new THREE.MeshStandardMaterial({ color: 0xe6e2da, roughness: 0.75, envMapIntensity: 0.06 });
     { const ab = new THREE.Group(); ab.position.set(-2.4, SW, ROOM.z1 + 1.75); ab.rotation.y = -0.75; shop.add(ab);   // 실사처럼 비스듬히 놓인 A자 입간판
-      for (const sgn of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.95, 0.018), board); b.castShadow = true; b.position.set(0, 0.46, sgn * 0.1); b.rotation.x = -sgn * 0.11; ab.add(b); } }
+      const frameM = new THREE.MeshStandardMaterial({ color: 0x6e6a63, roughness: 0.6, envMapIntensity: 0.06 });
+      for (const sgn of [-1, 1]) { const leaf = new THREE.Group(); leaf.position.set(0, 0.92, 0); leaf.rotation.x = -sgn * 0.12; ab.add(leaf);   // 위 경첩에서 두 판이 벌어짐
+        const b = new THREE.Mesh(RBox(0.58, 0.9, 0.022, 0.009), board); b.castShadow = true; b.position.set(0, -0.45, sgn * 0.012); leaf.add(b);
+        for (const x of [-0.3, 0.3]) { const f = new THREE.Mesh(RBox(0.024, 0.94, 0.03, 0.006), frameM); f.position.set(x, -0.46, sgn * 0.012); leaf.add(f); } }
+      const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.6, 12).rotateZ(Math.PI / 2), frameM); hinge.position.set(0, 0.925, 0); ab.add(hinge); }
     // 창 너머(실사 front.webp를 크게 보고 맞춤): 길에서 창으로 보이는 가게 앞쪽 공간. 홀 카메라(안쪽을 보는 쪽)의 화면 밖 자리에만 둠
     // 왼쪽: 두꺼운 아치 벽 너머 작은 구석 — 등불에 주황으로 물든 왼쪽 벽, 두꺼운 회색 선반 위 종이 등불·짙은 나무 상자·화분·촛불·가는 꽃병, 아래 세로 칸 수납장과 병
     // 오른쪽: 베이지 바 카운터(위에 쌓은 나무 장난감·찻주전자·작은 화분), 바 의자, 모니터 놓인 흰 책상, 흰 틀 창 너머 환한 흰 방(칸 선반·화분), 커튼 뒤 나무 의자
     const arch = new THREE.MeshStandardMaterial({ name: 'Arch plaster', envMapIntensity: 0.15 }), oak = new THREE.MeshStandardMaterial({ name: 'Front oak', envMapIntensity: 0.15 });
     const solid = (c, rough = 0.8, emi) => new THREE.MeshStandardMaterial({ color: new THREE.Color(...c), roughness: rough, envMapIntensity: 0.08, ...(emi ? { emissive: new THREE.Color(...emi) } : {}) });
     const cyl = (r0, r1, h, x, y, z, m, seg = 16) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.set(x, y + h / 2, z); o.castShadow = true; shop.add(o); return o; };
-    const leaves = (x, y, z, n, size, m) => { for (let i = 0; i < n; i++) { const l = new THREE.Mesh(new THREE.SphereGeometry(size * (0.7 + (i % 3) * 0.2), 8, 6), m); l.position.set(x + Math.sin(i * 2.4) * size * 1.3, y + (i % 4) * size * 0.6, z + Math.cos(i * 1.9) * size); l.scale.set(1, 0.55, 0.8); l.rotation.z = i; shop.add(l); } };
+    const leafG = (() => { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(0.45, 0.45, 0, 1); sh.quadraticCurveTo(-0.45, 0.45, 0, 0); return new THREE.ShapeGeometry(sh, 6); })();
+    const leaves = (x, y, z, n, size, m) => { m.side = THREE.DoubleSide; for (let i = 0; i < n; i++) { const l = new THREE.Mesh(leafG, m), a = i / n * 6.283 + i * 0.7, s = size * (1.6 + (i % 3) * 0.5);   // 가는 잎을 화분에서 부채꼴로 뻗게(둥근 덩이 대신)
+        l.scale.set(s, s * 1.8, s); l.position.set(x, y - size * 0.6, z); l.rotation.set(0.55 + (i % 4) * 0.18, a, 0, 'YXZ'); l.castShadow = true; shop.add(l); } };
     const leafM = solid([0.16, 0.22, 0.1], 0.8);
     {
       const cx = (W.x0 + W.x1) / 2, r = 1.0, ys = 1.72, NZ = 2.56;   // 아치 가운데, 반지름, 아치가 시작하는 높이, 구석 뒤 벽
@@ -1025,7 +1034,9 @@ let kind = 1;
       for (let i = 0; i < 6; i++) cyl(0.03, 0.035, 0.2 + (i % 3) * 0.06, cx - 0.65 + i * 0.26, 0.45, NZ + 0.2, bottle, 10);
       // 선반 위: 종이 등불(속에서 빛남), 짙은 나무 상자, 화분, 촛불, 가는 꽃병
       const paper = new THREE.MeshStandardMaterial({ color: 0xf0d2a8, emissive: new THREE.Color(1, 0.55, 0.2), emissiveIntensity: 0.55, roughness: 0.9 });
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.26), paper); lamp.position.set(cx - 0.1, 1.31, NZ + 0.18); shop.add(lamp); noAO.push(lamp);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.2, 40, 1, true), Object.assign(paper, { side: THREE.DoubleSide })); lamp.position.set(cx - 0.1, 1.44, NZ + 0.18); shop.add(lamp); noAO.push(lamp);   // 천 갓 스탠드(네모 덩이 대신)
+      { const baseM = new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 0.35, metalness: 0.2 }); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 12), baseM); st.position.set(cx - 0.1, 1.26, NZ + 0.18); shop.add(st);
+        const ft = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.025, 32), baseM); ft.position.set(cx - 0.1, 1.17, NZ + 0.18); shop.add(ft); }
       const ll = new THREE.PointLight(0xff7a26, 0.45, 1.0, 2); ll.position.set(cx - 0.1, 1.35, NZ + 0.45); shop.add(ll);       // 종이 등불 빛
       box(cx + 0.1, cx + 0.42, 1.16, 1.42, NZ + 0.05, NZ + 0.3, solid([0.09, 0.06, 0.04], 0.5));                               // 짙은 나무 상자
       box(cx + 0.14, cx + 0.38, 1.2, 1.38, NZ + 0.302, NZ + 0.305, solid([0.04, 0.03, 0.025], 0.4));                            // 상자 앞 짙은 그물(스피커처럼)
@@ -1061,7 +1072,7 @@ let kind = 1;
       const beige = solid([0.55, 0.47, 0.37], 0.65);
       box(1.25, 2.35, 0, 1.15, 2.75, 3.3, beige); box(1.2, 2.4, 1.15, 1.19, 2.7, 3.33, beige);
       const toy = solid([0.62, 0.45, 0.25], 0.6);
-      for (let i = 0; i < 6; i++) cyl(0.075 - i * 0.01, 0.075 - i * 0.01, 0.035, 2.02, 1.19 + i * 0.035, 2.98, toy, 18);          // 쌓아 올린 나무 고리 장난감
+      { const vg = new THREE.LatheGeometry([[0, 0], [0.05, 0], [0.065, 0.04], [0.055, 0.12], [0.03, 0.17], [0.032, 0.2]].map(([x, y]) => new THREE.Vector2(x, y)), 32); const v = new THREE.Mesh(vg, solid([0.78, 0.72, 0.62], 0.45)); v.position.set(2.02, 1.19, 2.98); v.castShadow = true; shop.add(v); }   // 매끈한 도자기 화병(쌓은 고리 대신)
       { const tp = solid([0.2, 0.22, 0.2], 0.4), pot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), tp); pot.scale.y = 0.85; pot.position.set(1.75, 1.245, 3.0); shop.add(pot); cyl(0.02, 0.025, 0.03, 1.75, 1.29, 3.0, tp, 10); }   // 찻주전자
       cyl(0.035, 0.03, 0.06, 1.55, 1.19, 3.05, beige); leaves(1.55, 1.27, 3.05, 6, 0.03, leafM);                                    // 작은 화분
       // 바 의자, 커튼 뒤 나무 의자

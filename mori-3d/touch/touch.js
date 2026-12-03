@@ -1464,16 +1464,22 @@ const MAT = [
   { g: -0.03, up: [0.05, 0.12], sp: 0.08, hand: 0.25, drag: 1.2, life: 2.4, size: [0.07, 0.12], sway: 0.03 },
 ];
 const GRAIN = {   // 풍경별 [종류, 비율, 색 후보]. 색은 물질의 바탕색(물방울은 비치는 물빛)
-  1: [[0, 0.85, [[0.46, 0.36, 0.24], [0.6, 0.5, 0.36], [0.3, 0.24, 0.17]]], [1, 0.15, [[0.5, 0.6, 0.75]]]],   // 파도: 젖은 모래알, 가끔 물방울
+  1: [[0, 0.62, [[0.58, 0.47, 0.33], [0.68, 0.57, 0.42], [0.42, 0.34, 0.24], [0.5, 0.42, 0.3]]], [5, 0.36, [[0.95, 0.82, 0.62], [0.85, 0.72, 0.54]]], [1, 0.02, [[0.5, 0.6, 0.75]]]],   // 파도: 모래알, 고운 모래 먼지(2026-12-03), 가끔 물방울
   2: [[3, 1, [[0.92, 0.86, 0.76], [0.84, 0.75, 0.63]]]],                                                     // 이불: 보풀
   3: [[4, 1, [[0.9, 0.92, 0.97]]]],                                                                          // 구름: 김
   4: [[1, 0.85, [[0.45, 0.55, 0.4]]], [2, 0.15, [[0.6, 0.66, 0.36]]]],                                         // 이끼: 이슬방울, 가끔 포자
   5: [[1, 1, [[0.4, 0.5, 0.7]]]],                                                                            // 달그늘: 물방울
 }[KIND];
-const RATE = { 1: 110, 2: 8, 3: 10, 4: 45, 5: 40 }[KIND], BURST = { 1: 24, 2: 4, 3: 6, 4: 10, 5: 20 }[KIND];
+const RATE = { 1: 280, 2: 8, 3: 10, 4: 45, 5: 40 }[KIND], BURST = { 1: 70, 2: 4, 3: 6, 4: 10, 5: 20 }[KIND];
+// 2026-12-03 파도: 모래가 흩날리게. 알갱이는 손이 가는 쪽으로 낮고 넓게 부채꼴로 튀어 흩어져 앉고(위로 통통 튀던 것을 바꿈),
+// 고운 모래 먼지는 손을 따라 낮게 흩날리며 잠시 떠 있다가 천천히 가라앉음
+if (WAVE) {
+  MAT[0] = { g: 4.5, up: [0.08, 0.42], sp: 0.75, hand: 1.05, drag: 0.7, life: 1.6, size: [0.0028, 0.0058], land: 1 };
+  MAT[5] = { g: 0.06, up: [0.04, 0.2], sp: 0.7, hand: 1.0, drag: 0.9, life: 2.2, size: [0.0025, 0.0055], sway: 0.14 };   // 모래 먼지: 아래 셰이더 typ 5
+}
 const FILL = { 1: [0, 0, 0], 2: [0.3, 0.15, 0.06], 3: [0.12, 0.06, 0.02], 4: [0, 0, 0], 5: [0, 0, 0] }[KIND];   // 아래에서 받는 따뜻한 빛(이불은 남은 온기, 구름은 아래 호박빛)
 const motes = (() => {
-  const N = 700, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), age = new Float32Array(N).fill(1), seed = new Float32Array(N), vel = new Float32Array(N * 3), life = new Float32Array(N).fill(1);
+  const N = WAVE ? 1400 : 700, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), age = new Float32Array(N).fill(1), seed = new Float32Array(N), vel = new Float32Array(N * 3), life = new Float32Array(N).fill(1);
   const typ = new Float32Array(N), sz = new Float32Array(N), rest = new Uint8Array(N);
   const g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(a, k));
   A('position', pos, 3); A('color', col, 3); A('age', age, 1); A('seed', seed, 1); A('typ', typ, 1); A('sz', sz, 1);
@@ -1495,6 +1501,9 @@ const motes = (() => {
           vec3 c=vC*(amb*2.+moon*d*d*1.2+uFill)+moon*pow(1.-n.z,2.5)*smoothstep(-.2,.7,q.y)*.45   // 뒤에서 오는 달빛에 윗가장자리가 은빛
             +moon*pow(max(dot(n,normalize(vec3(-.3,.6,.75))),0.),40.)*1.5*step(.6,fract(vS*13.));   // 몇 알은 석영처럼 반짝
           gl_FragColor=vec4(c,vA);
+        }else if(vT>4.5){                                                                   // 모래 먼지(파도): 흐리고 모난 작은 알, 달빛에 아주 옅게
+          float an=atan(q.y,q.x);if(length(q)>.7+.3*sin(an*4.+vS*31.)*sin(an*3.+vS*11.))discard;
+          gl_FragColor=vec4(vC*(amb*2.2+moon*(.45+.5*smoothstep(-.4,.8,q.y))),.85*vA*(1.-r2*.4));   // 달빛을 받아 흩날리는 모래가 보이게
         }else if(vT<1.5){                                                                   // 물방울: 몸은 거의 투명, 둘레에 비친 빛과 달빛이 모인 점
           if(r2>1.)discard;vec3 n=normalize(vec3(q,sqrt(1.-r2)));float fr=pow(1.-n.z,3.);
           float sp=pow(max(dot(n,normalize(vec3(-.3,.55,.78))),0.),70.)*3.;                // 밤하늘·달무리가 비친 작은 반사점
