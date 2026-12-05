@@ -1,0 +1,12 @@
+[
+ {
+  "name": "land",
+  "js": "1",
+  "wait": 21000
+ },
+ {
+  "name": "land3d",
+  "js": "document.querySelectorAll('#bar, main, #drop').forEach(e=>e.style.visibility='hidden'); 1",
+  "wait": 900
+ }
+]
