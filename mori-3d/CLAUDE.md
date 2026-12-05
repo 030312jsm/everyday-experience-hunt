@@ -18,6 +18,7 @@
 | A 가게 3D | `store.js` | 가게 앞·홀·선반·병·기계·조명·카메라(`POSE`), 단계 진입(`enter`), 성능 조절(`govern`) |
 | B 촉감 풍경 | `touch/touch.js`, `touch/touch.css`, `touch/sound/` | 촉감별 바닥 셰이더, 입자(`motes`, `MAT`, `GRAIN`, `RATE`/`BURST`), 소리, 평면도(`flyView`), 터치 |
 | C 흐름 | `site.js`, `app.html`, `index.html`, `style.css` | 단계 진행, 장면 위 버튼(`anchor`), 병 바꾸기(바깥 틀의 `moriSwap`) |
+| D 공간 여정 | `journey.js`, `journey.css`, `img/journey/` | 2026-12-04 홀 다음: 신비로운 공간 → 병 다섯을 하나씩 → 촉감 공간. 영상을 three.js 셰이더로 섞고 손 자리가 눌림, 스크롤·↓↑·쓸기로 이동. `?journey=0`이면 예전 3D 흐름. 영상 목록·프롬프트는 `img/journey/README.md` |
 | 레퍼런스 | `img/store/*.webp` | Higgsfield로 만든 실사 장면: `hero` 첫 화면, `front` 가게 앞, `hall` 홀, `jar_*` 병 고르기, `seat_*` 기계 자리 |
 | 도구 | `tools/` | 헤드리스 촬영·실사 숫자 비교·터치 시험 (`tools/README.md`) |
 | 모델 | `model/` | Blender로 만든 가게·병(`shop_lm.glb` 등은 `assets/models/`), 빛 굽기 스크립트 |
