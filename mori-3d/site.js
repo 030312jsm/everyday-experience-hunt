@@ -1,5 +1,6 @@
 // 가게 앞 → 둘러보기 → 병 고르기 → 기계에 올리기 → 병 열어 쏟기(touch/)
 import * as S from './store.js';
+import { createJourney, gesture } from './journey.js';
 
 const $ = (s) => document.querySelector(s);
 const hero = $('#hero'), store = $('#store'), stepsEl = $('#steps'), cap = $('#cap'), choices = $('#choices');
@@ -8,6 +9,34 @@ const prev = $('#tprev'), next = $('#tnext');
 const LAST = S.STEPS.length - 1;
 const NAME = { 1: 'wave', 2: 'blanket', 3: 'cloud', 4: 'moss', 5: 'pool' }, KOF = { wave: 1, blanket: 2, cloud: 3, moss: 4, pool: 5 };   // 촉감 풍경이 있는 병(다섯 병 모두)
 const TOUCH = Object.fromEntries(Object.entries(NAME).map(([k, n]) => [k, `./?k=${n}`]));
+// 2026-12-04 공간 여정: 홀(02) 다음은 3D 선반 대신 '신비로운 공간 → 병 다섯을 하나씩' 영상 여정(journey.js), 병을 고르면 그 병의 촉감 공간으로.
+// 주소에 ?journey=0을 붙이면 예전 3D 흐름(선반 → 기계 → 인식)으로 비교해 볼 수 있음
+const JOURNEY = !/[?&]journey=0/.test(location.search);
+const J = JOURNEY ? createJourney({
+  kinds: S.KINDS,
+  onPick: (k, opts) => startTouch(k, false, true, opts),
+  onCover: (on) => S.setActive(!on),
+  onAlign: align3D,
+}) : null;
+// 2026-12-04 홀 → 여정 이음새: 전환 영상(t_gate) 첫 장면은 1280×720(16:9)에서 손 흔들림 없이 찍은 3D 홀.
+// 화면이 16:9보다 넓으면 영상이 위아래로 잘려 3D보다 크게 보이므로, 덮개가 올라오는 동안 3D 카메라를 같은 화각으로 살짝 당기고 흔들림을 0으로 맞춤.
+// 돌아올 때(on=false)는 원래 화각(넓은 화면 40°, 세로 화면 58°)과 흔들림으로 풀어 줌. 홀(02)에서만 쓰므로 선반 확대(zoom)는 따지지 않음
+let alignRaf = 0;
+function align3D(on, ms) {
+  const cam = S.X.camera; if (!cam) return;
+  const tan = (f) => Math.tan(f * Math.PI / 360), deg = (t) => 2 * Math.atan(t) * 180 / Math.PI;
+  const f0 = cam.fov, f1 = on ? deg(tan(40) * Math.min(1, 16 / 9 / cam.aspect)) : deg(tan(cam.aspect < 0.8 ? 58 : 40));
+  const s0 = S.X.sway ?? 0.12, s1 = on ? 0 : 0.12, t0 = performance.now();
+  cancelAnimationFrame(alignRaf);
+  const tick = (t) => {
+    const k = ms > 0 ? Math.min(1, (t - t0) / ms) : 1, e = k * k * (3 - 2 * k);
+    cam.fov = f0 + (f1 - f0) * e; cam.updateProjectionMatrix();
+    S.X.sway = s0 + (s1 - s0) * e;
+    if (k < 1) alignRaf = requestAnimationFrame(tick);
+    else if (!on) S.X.sway = null;
+  };
+  tick(t0);
+}
 
 S.STEPS.forEach((s, i) => {
   const li = document.createElement('li'), b = document.createElement('button');
@@ -59,6 +88,7 @@ function render(n, ev) {
   store.classList.toggle('d3', !VIDEO || n > REAL_LAST);                                      // 3D 구간은 앞 실사 사진처럼 가장자리를 어둡게
   side(prev, n > 0 && pad(n), n > 0 && S.STEPS[n - 1].t);                          // 왼쪽 가운데: 지난 단계
   side(next, n === LAST ? '' : pad(n + 2), n === LAST ? '이 병의 풍경 펼치기' : n === 2 ? '이 병으로' : S.STEPS[n + 1].t);   // 오른쪽 가운데: 다음 단계(마지막은 그 병의 풍경으로)
+  if (J && n === 1) side(next, '03', '안쪽 공간으로');
 }
 const pad = (n) => String(n).padStart(2, '0');
 // ── 실사 장면(촉감을 느끼기 전까지): 첫 화면·01 문 앞·02 홀·03 병 고르기·04 기계에 올리기·05 인식은 사진,
@@ -122,7 +152,7 @@ async function realStep(n) {
 // ── 장면 위 버튼·떠 있는 카드(레퍼런스: omnyalab의 Claude+Higgsfield 타워 분양 사이트 — 실사 장면 속 층 자리에 붙은 표시와 유리 카드).
 //    다음 단계로 가는 길을 사진 속 물건(문, 병 벽, 받침 위 병, 기계 홈)에 바로 붙임. 아래 버튼(←/→)은 그대로 둠 ──
 const SPOT = [[550, 360], [864, 200], [629, 330, 120], [664, 312], [664, 312, -190]];   // 사진(1280×720) 속 자리: 문, 병 벽, 받침 위 병, 기계 홈, 차오른 홈. 셋째 값은 카드를 물건에서 띄울 거리(음수면 왼쪽: 홈 오른쪽 병을 가리지 않게)
-const SPOT_LABEL = ['문 열고 들어가기', '선반에서 병 고르기', '', '기계에 병 읽히기', ''];
+const SPOT_LABEL = ['문 열고 들어가기', JOURNEY ? '안쪽 공간으로' : '선반에서 병 고르기', '', '기계에 병 읽히기', ''];
 const spots = $('#spots'), spotB = $('#spot'), tag = $('#tag');
 function act(label, fn, ghost) { const b = document.createElement('button'); b.type = 'button'; b.className = ghost ? 'ghost' : 'cta'; b.textContent = label; b.onclick = fn; return b; }
 function setSpot(n) {
@@ -165,7 +195,7 @@ S.setActive(true);
 
 // ── 병 열기: 다른 페이지로 넘어가지 않고, 지금 보던 가게 장면에서 그대로 촉감 체험(touch/touch.js)으로 이어짐 ──
 let touching = false;
-async function startTouch(k, smooth) {
+async function startTouch(k, smooth, fromJourney, opts) {
   if (touching) return; touching = true;
   // 실사에서 풍경으로: 홈 쪽으로 빨려 들 듯 확대되며 하얗게 번진 뒤(가게 css가 살아 있을 때), 흰 막을 덮고 그 뒤에서 풍경을 바로 펼쳐 두었다가 막을 걷음
   // (Higgsfield '홈 속으로 들어가는' 영상이 생기면 이 자리에 넣을 것)
@@ -177,6 +207,22 @@ async function startTouch(k, smooth) {
     await new Promise((r) => setTimeout(r, 950));
     flash = Object.assign(document.createElement('div'), { style: 'position:fixed;inset:0;z-index:50;background:#f3ead9;transition:opacity .9s ease-out;pointer-events:none' });
     document.body.appendChild(flash);
+  }
+  // 2026-12-04 공간 여정에서 고른 경우: 여정 화면이 크림색으로 번져 끝난 그대로 같은 색 막을 이어 덮고, 그 뒤에서 풍경을 바로 펼침
+  if (fromJourney) {
+    window.__moriDirect = true;
+    if (opts?.video) {
+      // 2026-12-04 다이브 영상: 여정 화면이 영상으로 촉감 공간 첫 화면까지 이어지는 동안 그 뒤에서 풍경을 펼쳐 둠.
+      // 영상이 끝나고 풍경도 다 열리면(mori-open) 크림색 막 없이 여정 화면만 걷음. 어느 한쪽이 늦어도 30초 뒤엔 걷음
+      // (2026-12-04 12초 → 30초: 느린 기기에서 풍경이 덜 열린 채(카메라가 움직이는 중) 드러나 구도가 튀었음. 기다리는 동안엔 영상 끝 장면 = 풍경 첫 화면이 멈춰 있어 티가 안 남)
+      const late = (ms) => new Promise((r) => setTimeout(r, ms));
+      const opened = new Promise((r) => { addEventListener('mori-open', r, { once: true }); });
+      Promise.all([Promise.race([opts.video, late(9000)]), Promise.race([opened, late(30000)])]).then(() => J?.reveal());
+    } else {
+      flash = Object.assign(document.createElement('div'), { style: 'position:fixed;inset:0;z-index:50;background:#f3ead9;transition:opacity .9s ease-out;pointer-events:none' });
+      document.body.appendChild(flash);
+      J?.destroy();
+    }
   }
   real.remove();                                                                   // 촉감 화면은 3D만
   if (location.search !== `?k=${NAME[k]}`) history.pushState(null, '', `./?k=${NAME[k]}`);   // touch.js가 주소의 k로 촉감을 정함
@@ -221,20 +267,35 @@ addEventListener('popstate', () => location.reload());                          
 const k0 = KOF[new URLSearchParams(location.search).get('k')];
 if (k0) { hero.hidden = true; startTouch(k0, false); }                              // 주소에 촉감이 있으면 바로 그 병 앞에서 시작
 const back = KOF[new URLSearchParams(location.search).get('pick')];               // 촉감 화면에서 '병 고르러 돌아가기'로 온 경우: 그 병을 받침에 올린 채 병 고르기 단계에서 시작
-if (!k0 && back) { hero.hidden = true; store.hidden = false; S.jump(2, back); }
+if (!k0 && back && !J) { hero.hidden = true; store.hidden = false; S.jump(2, back); }
+// 2026-12-04 공간 여정을 쓸 때는 홀(02) 자리에 3D를 두고, 그 위 여정에서 돌아온 병 앞으로 바로 엶(위로 올라가면 신비로운 공간 → 홀)
+if (!k0 && back && J) { hero.hidden = true; store.hidden = false; S.jump(1, back); J.open(J.indexOf(back), { direct: true }); }
 
 // ── 브금(bgm.js): 바깥 틀이 들고 있어 소리 끔 상태도 화면이 새로 불린 뒤 그대로 이어짐 ──
 const bgm = window.moriBgm, shopMute = $('#mute');
 const showMute = () => { shopMute.textContent = bgm.muted ? '소리 켜기' : '소리 끄기'; shopMute.setAttribute('aria-pressed', bgm.muted); };
 shopMute.onclick = () => { bgm.mute(!bgm.muted); showMute(); }; showMute();
 
-next.onclick = () => { const s = S.getStep(); if (s === 2) S.pick(S.getKind()); else if (s === LAST) open.click(); else S.go(s + 1); };   // 05 인식 다음은 바로 풍경
+next.onclick = () => {
+  const s = S.getStep();
+  if (J && s === 1) { J.open(0); return; }
+  if (s === 2) S.pick(S.getKind()); else if (s === LAST) open.click(); else S.go(s + 1);
+};   // 05 인식 다음은 바로 풍경. 공간 여정을 쓰면 02 홀 다음이 여정
 prev.onclick = () => S.go(S.getStep() - 1);
-$('#enter').onclick = () => { bgm.start(); hero.classList.add('out'); setTimeout(() => { hero.hidden = true; }, 800); store.hidden = false; S.setMode('tour'); };
+// 2026-12-05 가게에 들어오는 순간 홀 → 첫 공간 전환 영상을 미리 받아 둠(J.prime): 카운터를 누른 뒤 첫 장면이 0.4초쯤 비던 것 줄임
+$('#enter').onclick = () => { bgm.start(); hero.classList.add('out'); setTimeout(() => { hero.hidden = true; }, 800); store.hidden = false; S.setMode('tour'); J?.prime?.(); };
+// 2026-12-04 아래 방향키·PageDown도 다음, 위 방향키·PageUp도 이전(공간 여정이 열려 있으면 여정이 받음)
+const FWD = ['ArrowRight', 'ArrowDown', 'PageDown'], BWD = ['ArrowLeft', 'ArrowUp', 'PageUp'];
 addEventListener('keydown', (e) => {
-  if (touching) return;
-  if (!hero.hidden && (e.key === 'Enter' || e.key === 'ArrowRight')) { $('#enter').click(); return; }
+  if (touching || J?.active) return;
+  if (!hero.hidden && (e.key === 'Enter' || FWD.includes(e.key))) { $('#enter').click(); return; }
   if (store.hidden) return;
-  if (e.key === 'ArrowRight') next.click();
-  if (e.key === 'ArrowLeft' && !prev.disabled) prev.click();
+  if (FWD.includes(e.key)) next.click();
+  if (BWD.includes(e.key) && !prev.disabled) prev.click();
 });
+// 2026-12-04 스크롤·위로 쓸기도 한 걸음씩: 첫 화면에서는 가게에 들어가기, 가게 안에서는 다음·이전 단계
+gesture((dir) => {
+  if (!hero.hidden) { if (dir > 0) $('#enter').click(); return; }
+  if (store.hidden) return;
+  if (dir > 0) next.click(); else if (!prev.disabled) prev.click();
+}, () => !touching && !J?.active);

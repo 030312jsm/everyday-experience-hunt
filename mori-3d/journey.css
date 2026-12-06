@@ -1,0 +1,111 @@
+/* 2026-12-04 공간 여정(journey.js): 홀 → 신비로운 공간 → 병 다섯 → 촉감 공간. 3D 가게 위에 한 겹으로 덮임(위 막대 #bar 아래) */
+#journey{position:fixed;inset:0;z-index:3;background:#08070a;opacity:0;visibility:hidden;transition:opacity .8s ease,visibility 0s .8s}
+#journey.on{opacity:1;visibility:visible;transition:opacity .8s ease,visibility 0s}
+/* 2026-12-05 페이지를 불러올 때 1초만: 화면 합성을 미리 잡아 두려고 거의 투명하게 보이게(journey.js .warm). 클릭은 아래로 통과 */
+#journey.warm:not(.on){visibility:visible;opacity:.01;pointer-events:none;transition:none}
+#journey canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* 영상 원본: 화면에는 셰이더가 그리므로 숨겨 두되 디코딩은 계속되게(display:none이면 멈추는 브라우저가 있음) */
+#journey .jsrc{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.001;pointer-events:none}
+/* WebGL이 안 되면 영상 원본을 그대로 겹쳐 보여 줌 */
+#journey.nogl canvas{display:none}
+#journey.nogl .jsrc{width:100%;height:100%;object-fit:cover}
+#journey .jfade{position:absolute;inset:0;opacity:0;pointer-events:none}
+/* 글 자리만 어둡게: 밝은 조형 위에서도 글이 읽히게(왼쪽 아래 = 병 이름, 아래 가운데 = 첫 공간 문구) */
+#journey::before{content:"";position:absolute;inset:0;pointer-events:none;transition:opacity .8s;
+  background:linear-gradient(to top,rgba(8,6,5,.78),rgba(8,6,5,0) 46%),linear-gradient(90deg,rgba(8,6,5,.6),rgba(8,6,5,0) 38%)}
+#journey canvas,#journey .jsrc{z-index:-1}
+/* 2026-12-04 다이브 영상은 캔버스 대신 <video>로 직접 띄움(journey.js pick: 메인 스레드가 막혀도 영상이 멈추지 않게). 셰이더와 같은 가운데 맞춤(cover) */
+#journey video.jsrc.show{width:100%;height:100%;object-fit:cover;opacity:1}
+/* 셰이더의 가장자리 어둠(col *= 1 - 0.55·r², r = 화면 가운데서 잰 uv 거리)과 같은 모양의 검은 겹. 영상 45%부터 95%까지 걷힘 */
+#journey .jvig{position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse farthest-corner at 50% 50%,rgba(0,0,0,0) 0%,rgba(0,0,0,.017) 25%,rgba(0,0,0,.069) 50%,rgba(0,0,0,.155) 75%,rgba(0,0,0,.275) 100%)}
+#journey .jvig.go{animation:jvig 5s linear forwards}
+@keyframes jvig{0%,45%{opacity:1}95%,100%{opacity:0}}
+#journey{isolation:isolate}
+/* 2026-12-05 여정이 열리면 홀의 글·버튼만 0.15초에 걸쳐 내림. 예전엔 #store 전체를 한 번에 숨겨 가게 화면의 가장자리 어둠(#store::before)까지 한 프레임에 사라졌다가 여정 화면의 어둠이 다시 깔렸음 */
+body.journey #store>*{opacity:0;visibility:hidden;transition:opacity .15s ease,visibility 0s .15s}
+/* 홀 → 첫 공간·돌아갈 때: 덮개를 0.25초에(journey.js open·exit). 3D 카메라를 먼저 영상 화각에 맞춘 뒤라 짧게 넘겨도 튀지 않음 */
+#journey.quick{transition:opacity .25s ease,visibility 0s .25s}
+#journey.on.quick{transition:opacity .25s ease,visibility 0s}
+/* 첫 공간이 자리 잡기 전(전환 영상 도는 동안)엔 오른쪽 공간 목록을 숨김: 변신 장면에서 시선을 뺏지 않게 */
+#journey.intro .jr{opacity:0;transition:none}
+/* 첫 공간 글은 반복 영상으로 넘어가기 직전에 0.25초로 빠르게(journey.js open) */
+#journey.intro .jc{transition:opacity .25s ease,transform .25s ease}
+
+/* 병: 가운데 하나. 손 자리를 따라 아주 조금 기울고(--px, --py), 천천히 떠 있음. 발밑에 호박빛 웅덩이 */
+#journey .jjar{position:absolute;left:50%;top:52%;width:min(20vw,33vh);aspect-ratio:300/470;transform:translate(-50%,-50%);pointer-events:none;perspective:900px}
+#journey .jjar::after{content:"";position:absolute;left:-30%;right:-30%;bottom:-9%;height:22%;background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(226,173,104,.22),rgba(226,173,104,0) 70%);filter:blur(6px);opacity:0;transition:opacity 1s ease}
+#journey:not(.first) .jjar::after{opacity:1}
+/* 2026-12-04 sol 검토: 병 뒤에 경계 없는 넓고 약한 호박빛 역광. 유리와 뒤 아트가 같은 공간에 있는 것처럼(이끼 영상은 다시 만들지 않고 이것으로 맞춤) */
+#journey .jjar::before{content:"";position:absolute;left:-95%;right:-95%;top:-22%;bottom:-12%;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1s ease;
+  background:radial-gradient(ellipse 50% 50% at 50% 56%,rgba(226,173,104,.15),rgba(226,173,104,.055) 42%,rgba(226,173,104,0) 72%)}
+#journey:not(.first) .jjar::before{opacity:1}
+#journey .jfl{position:absolute;inset:0;animation:jfloat 7s ease-in-out infinite alternate}
+@keyframes jfloat{from{transform:translateY(-1.2%)}to{transform:translateY(1.2%)}}
+/* filter는 세 상태 모두 같은 함수 순서로 둬야 부드럽게 바뀜(순서가 다르면 한 번에 툭 바뀜) */
+#journey .jfl img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transform:translateY(14vh) scale(.92);filter:blur(8px) brightness(.6) drop-shadow(0 24px 40px rgba(0,0,0,0));
+  transition:opacity .48s cubic-bezier(.5,0,.9,.5),transform .6s cubic-bezier(.5,0,.75,0),filter .48s cubic-bezier(.5,0,.9,.5)}
+/* 2026-12-05 병 교대를 겹쳐서(journey.js go): 나가는 병은 위 규칙(0.48초에 흐려지며 빠짐), 들어오는 병은 .on 규칙(0.8초에 감속하며 자리 잡음). 예전엔 0.9·1.3초라 둘 사이에 병 없는 화면이 1초쯤 생김.
+   sol 6차: 그래도 0.1~0.2초 가운데가 비어 보여, 나가는 병은 처음엔 천천히 옅어지게(들어오는 병이 30%에 닿는 0.37초까지 54% 남음) 하고 들어오는 병의 흐림은 0.3초에 걷음 */
+#journey .jfl img.up{transform:translateY(-16vh) scale(.92)}
+#journey .jfl img.on{opacity:1;filter:blur(0) brightness(1) drop-shadow(0 24px 40px rgba(0,0,0,.55));
+  transform:translate(calc(var(--px,0) * -10px),calc(var(--py,0) * 8px)) rotateY(calc(var(--px,0) * 6deg)) rotateX(calc(var(--py,0) * -3deg));
+  transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1),filter .3s ease}
+/* 이 병으로: 병이 화면 쪽으로 다가오며 밝게 번짐 → 크림색 막(.jfade) → 촉감 공간 */
+#journey.dive .jfl img.on{transform:translateY(-6%) scale(2.6);filter:blur(2px) brightness(2.4) drop-shadow(0 24px 40px rgba(0,0,0,0));opacity:0;
+  transition:transform 1.4s cubic-bezier(.55,0,.85,.35),filter 1.3s ease-in,opacity .7s ease-in .7s}
+#journey.cut .jfl img{opacity:0;transition:none}
+#journey.dive .jc,#journey.dive .jr,#journey.dive .jhint{opacity:0;transition:opacity .4s}
+/* 2026-12-04 다이브 영상이 있을 때(.vid): 병은 다가오지 않고 제자리(기울기 0)에서 영상 속 같은 자리의 병과 겹친 뒤 사라짐. 글 자리 어둠·역광도 걷힘(영상 첫 장면은 어둠 없이 찍음) */
+/* --dvx·--dvy·--dvs: 영상 첫 장면 속 병 자리로 옮겨 겹침(journey.js pick이 화면 크기에 맞춰 계산). 떠오름은 그 자리에서 멈춤 */
+#journey.dive.vid .jfl img.on{transform:translate(var(--dvx,0px),var(--dvy,0px)) scale(var(--dvs,1));filter:blur(0) brightness(1) drop-shadow(0 24px 40px rgba(0,0,0,.55));opacity:1;transition:transform .3s ease}
+#journey.vid .jfl{animation-play-state:paused}
+/* 2026-12-04 .on 규칙(아이디 1 + 클래스 4)보다 우선해야 실제로 사라짐: 처음엔 #journey.vid.cut .jfl img만 써서 영상 내내 병 그림이 풍경 위에 남았음 */
+#journey.dive.vid.cut .jfl img.on,#journey.vid.cut .jfl img{opacity:0;transition:opacity .35s ease}
+#journey.vid::before,#journey.vid .jjar::before,#journey.vid .jjar::after{opacity:0}
+/* 영상이 도는 동안 뒤에서 펼쳐지는 촉감 화면의 글·버튼·위 막대 병 목록(#kinds)은 숨겨 둠(여정 화면보다 위 층이라 영상 위로 비침). 여정 화면이 걷힐 때 함께 나타남 */
+html.mori-handoff #copy,html.mori-handoff #hint,html.mori-handoff #again,html.mori-handoff #view,html.mori-handoff #drop,html.mori-handoff #kinds{visibility:hidden!important}
+/* 2026-12-04 여정 화면이 걷힐 때(journey.js reveal) 위 글·버튼이 툭 켜지지 않고 0.3초에 걸쳐 나타남 */
+html.mori-arrive #copy,html.mori-arrive #hint,html.mori-arrive #again,html.mori-arrive #view,html.mori-arrive #drop,html.mori-arrive #kinds{animation:jarrive .3s ease-out}
+@keyframes jarrive{from{opacity:0}}
+
+/* 글: 왼쪽 아래 한 덩어리(가게 화면 .foot과 같은 자리·크기) */
+#journey .jc{position:absolute;left:4vw;bottom:7vh;width:min(420px,34vw);transition:opacity .5s ease,transform .5s ease}
+#journey .jc.out{opacity:0;transform:translateY(10px);pointer-events:none}
+/* 2026-12-05 공간을 옮기는 동안(.moving) 글은 0.2초에 걸쳐 바뀌고, 첫 공간의 '아래로 스크롤' 안내는 바로 내림(예전엔 다음 장면이 들어올 때까지 남아 있었음) */
+#journey.moving .jc{transition:opacity .2s ease,transform .2s ease}
+#journey.moving .jhint{opacity:0;transition:opacity .2s}
+#journey .jc small{font-family:var(--latin);font-size:13px;letter-spacing:.1em;color:var(--cream2)}
+#journey .jc h2{font-family:var(--serif);font-weight:400;font-size:clamp(26px,2.3vw,34px);line-height:1.3;margin-top:12px;color:var(--white);text-wrap:balance}
+#journey .jc p{font-family:var(--serif);font-weight:300;font-size:clamp(15px,1.15vw,17px);line-height:1.75;color:var(--cream);margin-top:14px;max-width:21em;text-wrap:pretty}
+#journey .jacts:not(:empty){margin-top:24px}
+#journey.first .jc{left:50%;bottom:calc(6vh + 64px);transform:translateX(-50%);text-align:center;width:min(90vw,520px)}
+#journey.first .jc.out{transform:translate(-50%,10px)}
+#journey.first::before{background:linear-gradient(to top,rgba(8,6,5,.85),rgba(8,6,5,0) 55%)}
+#journey.first .jc p{margin-left:auto;margin-right:auto}
+/* 2026-12-05 sol 5차 검토: 첫 공간 글이 조형 아래쪽 밝은 면에 걸쳐 줄마다 밝기가 달랐음 → 글 둘레를 살짝 어둡게 */
+#journey.first .jc{text-shadow:0 1px 14px rgba(8,6,5,.85),0 0 2px rgba(8,6,5,.6)}
+
+/* 오른쪽 공간 목록 */
+#journey .jr{position:absolute;right:4vw;top:50%;transform:translateY(-50%);list-style:none;display:grid;gap:12px;transition:opacity .4s}
+#journey .jr button{display:flex;align-items:center;justify-content:flex-end;gap:12px;width:100%;font-family:var(--latin);font-size:12px;letter-spacing:.1em;padding:4px 0;opacity:.38;transition:opacity .3s}
+#journey .jr button::after{content:"";width:16px;height:1px;background:currentColor;transition:width .4s ease}
+#journey .jr button:hover{opacity:.8}
+#journey .jr button.on{opacity:1}
+#journey .jr button.on::after{width:34px}
+
+/* 처음 공간에서만: 아래로 가라는 안내 */
+#journey .jhint{position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;font-size:11.5px;letter-spacing:.14em;color:var(--cream2);opacity:0;transition:opacity .6s}
+#journey.first .jhint{opacity:1}
+#journey .jhint i{width:1px;height:38px;background:linear-gradient(rgba(239,229,212,0),rgba(239,229,212,.7));animation:jdrop 2.2s ease-in-out infinite}
+@keyframes jdrop{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+
+@media (prefers-reduced-motion:reduce){#journey .jfl,#journey .jhint i{animation:none}}
+@media (max-width:760px){
+  #journey .jjar{width:min(52vw,36vh);top:42%}
+  #journey .jc{left:16px;right:16px;bottom:24px;width:auto}
+  #journey .jc h2{font-size:22px}#journey .jc p{font-size:14px;margin-top:8px}
+  #journey .jacts:not(:empty){margin-top:16px}
+  #journey .jr{right:10px;gap:6px}
+  #journey .jr button{font-size:0;gap:0}#journey .jr button::after{width:10px}#journey .jr button.on::after{width:22px}
+}
