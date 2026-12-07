@@ -1416,7 +1416,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse') body.classList.remove('in');                          // 손가락으로 만질 때는 물방울 커서를 숨김
   audio();                                                                             // 병을 바꿔 새로 불린 화면에서도 첫 손길에 효과음이 켜짐
   if (state === 'sealed' && nearCork(e)) { open(); return; }                           // 다시 담은 뒤 병을 누르면 다시 펼쳐짐
-  if (state === 'open' && seaAt(e)) { pressed = true; canvas.setPointerCapture(e.pointerId); if (PRESS) sfx(PRESS, { gain: WAVE ? 0.4 : POOL ? 0.5 : MOSS ? 0.42 : 0.45, at: WAVE ? Math.random() * 10 : 0, dur: WAVE ? 0.3 : undefined, rate: POOL ? 0.7 + Math.random() * 0.65 : KIND === 3 ? 0.92 + Math.random() * 0.16 : undefined, pan: panAt(hit) }); }   // 물방울은 누를 때마다 음높이가 달라짐
+  if (state === 'open' && seaAt(e)) { pressed = true; canvas.setPointerCapture(e.pointerId); const pn = PRESS[Math.random() * PRESS.length | 0], sc = pn === 'sandscratch'; sfx(pn, { gain: (WAVE ? 0.4 : POOL ? 0.5 : MOSS ? 0.42 : 0.45) * (PGAIN[pn] || 1), at: sc ? Math.random() * 10 : 0, dur: sc ? 0.3 : undefined, rate: POOL ? 0.7 + Math.random() * 0.65 : KIND === 3 ? 0.92 + Math.random() * 0.16 : undefined, pan: panAt(hit) }); }   // 물방울은 누를 때마다 음높이가 달라짐
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!e.isPrimary) return;
@@ -1639,12 +1639,16 @@ X.hooks.push((dt, time) => {
 // 손이 닿는 소리와 한 번씩 나는 소리는 화면에서 닿은 쪽(왼쪽·오른쪽)에서 들림
 const VOL = 0.6;
 // 2026-12-03 사용자가 후보를 듣고 고름(work/mori-web/review/sound/pick.html): 배경음은 모든 촉감에서 뺌.
-// 이불: 쓸 때 이불 스치는 녹음 넷을 섞음, 누를 때 소리 없음 / 구름: 누를 때 쿠션을 꾹 누르는 소리 하나만 / 달그늘 물결: 쓸 때 물 휘젓는 녹음 넷을 섞음, 누를 때 물방울(누를 때마다 음높이를 바꿈)
+// 이불: 쓸 때 이불 스치는 녹음을 섞음 / 구름: 누를 때 쿠션을 꾹 누르는 소리 / 달그늘 물결: 쓸 때 물 휘젓는 녹음을 섞음, 누를 때 물방울(누를 때마다 음높이를 바꿈)
 const QUIET = false;
-const RUB = WAVE ? 'sandscratch' : MOSS ? 'rub_moss' : '', AMB = '';   // 한 파일을 반복하는 쓸기(파도·이끼)
-const RUBMIX = BLANKET ? ['rub_blanket_1', 'rub_blanket_2', 'rub_blanket_3', 'rub_blanket_4'] : POOL ? ['rub_pool_1', 'rub_pool_2', 'rub_pool_3', 'rub_pool_4'] : [];   // 여러 녹음을 잘게 섞어 쓰는 쓸기(반복이 안 느껴지게)
-const PRESS = WAVE ? 'sandscratch' : MOSS ? 'press_moss' : POOL ? 'press_pool' : BLANKET ? '' : 'squeeze_cloud';
-const SND = ['drip', 'swell', 'reseal', ...RUBMIX, ...(PRESS && PRESS !== RUB ? [PRESS] : []), ...(WAVE ? [RUB, 'sandpour'] : MOSS ? [RUB, 'waterpour'] : [])];   // 이 촉감에 쓰는 것만 받음
+// 2026-12-07 사용자가 후보 68개를 듣고 더 고름(work/mori-web/review/sound/pick2.html): 지금 소리에 더해 섞어 씀.
+// 물을 누를 때만 예전 press_pool을 빼고 새 물방울 둘로 바꿈. 구름을 쓸 때·이불을 누를 때 소리가 새로 생기고, 파도가 밀려올 때마다 파도 소리가 한 번 남
+const AMB = '';
+const RUBMIX = WAVE ? ['sandscratch', 'rub_sand_1', 'rub_sand_2'] : MOSS ? ['rub_moss', 'rub_moss_2'] : BLANKET ? ['rub_blanket_1', 'rub_blanket_2', 'rub_blanket_3', 'rub_blanket_4', 'rub_blanket_5'] : POOL ? ['rub_pool_1', 'rub_pool_2', 'rub_pool_3', 'rub_pool_4', 'rub_pool_5'] : ['rub_cloud_1', 'rub_cloud_2'];   // 여러 녹음을 잘게 섞어 쓰는 쓸기(반복이 안 느껴지게)
+const PRESS = WAVE ? ['sandscratch', 'press_sand_1', 'press_sand_2', 'press_sand_3', 'press_sand_4'] : MOSS ? ['press_moss', 'press_moss_2', 'press_moss_3', 'press_moss_4'] : POOL ? ['press_pool_1', 'press_pool_2'] : BLANKET ? ['press_blanket_1', 'press_blanket_2', 'press_blanket_3'] : ['squeeze_cloud'];   // 누를 때마다 하나를 고름
+const PGAIN = { press_pool_1: 2 };                     // 아주 짧게 톡 하는 물방울이라 같은 크기로 맞추면 작게 들려서 더 키움
+const WAVES = WAVE ? ['wave_1', 'wave_2', 'wave_3', 'wave_4'] : [];   // 파도가 밀려와 자국을 지울 때 한 번(5초)
+const SND = [...new Set(['drip', 'swell', 'reseal', ...RUBMIX, ...PRESS, ...WAVES, ...(WAVE ? ['sandpour'] : MOSS ? ['waterpour'] : [])])];   // 이 촉감에 쓰는 것만 받음
 let AC = null, master, tPan, tGain, tLP, ambGain, muted = !!window.moriBgm?.muted;   // 가게에서 소리를 꺼 두었으면 그대로 이어받음
 const buf = {};
 function audio() {
@@ -1659,7 +1663,6 @@ function audio() {
   const loopTo = (b, dest) => { const s = AC.createBufferSource(); s.buffer = b; s.loop = true; s.connect(dest); s.start(0, Math.random() * b.duration); };
   SND.forEach((n) => fetch(`touch/sound/${n}.mp3`).then((r) => r.arrayBuffer()).then((a) => AC.decodeAudioData(a)).then((b) => {
     buf[n] = b;
-    if (n === RUB) loopTo(b, tLP);
     if (n === AMB) loopTo(b, ambGain);
   }).catch(() => {}));
 }
@@ -1692,13 +1695,17 @@ function sound(time) {
   if (!AC) return; const t = AC.currentTime, on = state === 'open';
   const rub = on ? Math.min(0.9, speed / 2.2) + (pressed ? 0.12 : 0) : 0;            // 빨리 쓸수록 크게
   if (RUBMIX.length) grains(rub);
-  tGain.gain.setTargetAtTime(rub * (WAVE ? 1 : MOSS ? 0.7 : BLANKET ? 0.55 : POOL ? 0.6 : 0), t, 0.08);   // 구름은 쓸 때 소리 없음
+  tGain.gain.setTargetAtTime(rub * (WAVE ? 1 : MOSS ? 0.7 : BLANKET ? 0.55 : POOL ? 0.6 : 0.5), t, 0.08);   // 2026-12-07 구름도 쓸 때 천 스치는 소리(바람·잡음 아님)
   if (on) tPan.pan.setTargetAtTime(panAt(cur), t, 0.06);
-  tLP.frequency.setTargetAtTime(MOSS ? 2200 + speed * 1500 : WAVE ? 5000 : BLANKET ? 1800 + speed * 1800 : 2500 + speed * 2500, t, 0.1);   // 빨리 쓸수록 밝게
+  tLP.frequency.setTargetAtTime(MOSS ? 2200 + speed * 1500 : WAVE ? 5000 : BLANKET || KIND === 3 ? 1800 + speed * 1800 : 2500 + speed * 2500, t, 0.1);   // 빨리 쓸수록 밝게
   let amb = seaU.uSky.value * (WAVE ? 0.4 : MOSS ? 0.45 : 0.2);   // 가게가 녹아 밤하늘이 드러나는 만큼만 서서히 올라옴
   if (WAVE && seaU.uSky.value) { const u = (time / 8.5) % 1; amb *= 0.65 + (u < 0.28 ? 0.5 * (u / 0.28) : u < 0.8 ? 0.5 * (1 - (u - 0.28) / 0.52) : 0); }   // 화면의 파도가 밀려올 때 조금 커짐
   ambGain.gain.setTargetAtTime(amb, t, 1.4);
+  // 2026-12-07 화면의 파도가 밀려오기 시작할 때(8.5초 주기의 처음) 파도 소리 하나. 녹음의 가장 큰 순간이 2초 뒤, 물이 가장 높이 올라오는 때와 맞음
+  const cyc = Math.floor(time / 8.5);
+  if (WAVES.length && on && cyc !== waveCyc) { if (waveCyc >= 0) sfx(WAVES[Math.random() * WAVES.length | 0], { gain: 0.45 }); waveCyc = cyc; }
 }
+let waveCyc = -1;
 const showMute = () => { muteBtn.textContent = muted ? '소리 켜기' : '소리 끄기'; muteBtn.setAttribute('aria-pressed', muted); };
 muteBtn.onclick = () => { muted = !muted; window.moriBgm?.mute(muted); if (master) master.gain.setTargetAtTime(muted ? 0 : VOL, AC.currentTime, 0.05); showMute(); };
 showMute();
