@@ -1341,10 +1341,12 @@ async function flyView(toTop) {
   viewBusy = false; viewBtn.disabled = false;
 }
 viewBtn.onclick = () => flyView(!topView);
-// 풍경이 펼쳐져 있으면 병에 다시 담고, 병 앞이면 가게의 병 고르기로 돌아감
+// 2026-12-07 사용자: "가게로 돌아가기 하면 기존 그거 말고 바뀐 병 선택으로" → 병에 다시 담아 받침에 세우는 예전 3D 장면을 거치지 않고,
+// 곧장 공간 여정의 병 고르기(지금 병이 보이는 자리)로 감. reseal()은 남아 있지만 버튼에서는 안 씀
 again.onclick = () => {
-  if (state === 'open') return reseal();
-  if (state !== 'sealed') return;
+  if (state !== 'open' && state !== 'sealed') return;
+  again.hidden = true; viewBtn.hidden = true; window.moriBgm?.level(1, 0.8);       // 풍경에서 꺼졌던 브금을 다시 올림
+  try { if (parent !== window) parent.history.replaceState(null, '', `./?pick=${KNAME}`); } catch { /* 다른 사이트 안이면 건너뜀 */ }
   document.documentElement.classList.remove('in'); setTimeout(() => { location.href = `./?pick=${KNAME}`; }, 380);
 };
 $('#uncork').onclick = open;
