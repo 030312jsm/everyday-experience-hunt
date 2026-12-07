@@ -1292,6 +1292,15 @@ float gH(vec3 p){ return fract(sin(dot(floor(p), vec3(127.1, 311.7, 74.7))) * 43
 
 // 2026-12-03 병 유리에 가게의 실제 빛이 비치게: 선반 받침 자리와 기계 자리에서 가게를 한 번씩 둘러 찍어(큐브 카메라) 유리 반사로 씀.
 // 기본 환경(RoomEnvironment)은 회색 상자 방이라 유리에 등불·병 벽이 안 비쳤음
+// 2026-12-07 아래 둘러 찍기가 가게 전체를 처음 그리는 순간이라, 재질 34종의 셰이더를 여기서 한꺼번에 기다리며 화면이 7초쯤 통째로 멈췄음.
+// 찍기 전에 그래픽 드라이버가 뒤에서 컴파일하게 맡기고 기다림(그동안 화면의 글·움직임은 멈추지 않음). 20초가 지나면 그냥 진행
+const precompile = () => {
+  renderer.setRenderTarget(composer.readBuffer);        // 실제로 그리는 조건(후처리 버퍼)과 같게 맞춰 컴파일. 둘러 찍는 버퍼도 같은 조건
+  const done = renderer.compileAsync(scene, camera).catch(() => {});
+  renderer.setRenderTarget(null);
+  return Promise.race([done, new Promise((r) => setTimeout(r, 20000))]);
+};
+await precompile();
 const envJar = (() => {
   const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), cc = new THREE.CubeCamera(0.03, 30, rt), pm = new THREE.PMREMGenerator(renderer);
   // 사진가가 유리병을 찍을 때 옆에 세우는 길쭉한 조명판처럼: 반사에만 보이는(카메라엔 안 보이는, 5번 층) 따뜻한 세로 띠를 병 앞 왼쪽 위에 둠 → 유리 가장자리에 긴 하이라이트
@@ -1601,7 +1610,7 @@ function govern(dt) {
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.1);
-  if (!active) return;
+  if (!active || !compiled) return;
   govern(dt);
   update(dt);
   if (tweens.length || shadowFrames > 0) { renderer.shadowMap.needsUpdate = true; shadowFrames = Math.max(0, shadowFrames - 1); }   // 병이 날아가거나 문이 열리는 동안만
@@ -1659,4 +1668,7 @@ export function place(k) { stopTweens(); kind = k; step = 3; pickOn = touchOn = 
 // hooks: 매 프레임 끝에 불림 (dt, time). sway: 숫자를 넣으면 포인터에 따른 카메라 흔들림 크기를 덮어씀
 Object.assign(X, { scene, camera, renderer, cam, tween, camTo, jars, TOP, GLSL, dockTop, setDock, setAO, ssao, hooks: [], sway: null });
 export { X };
+// 2026-12-07 첫 프레임도 셰이더가 다 준비된 뒤에 그림(위 precompile 설명 참고)
+let compiled = false;
+precompile().then(() => { compiled = true; performance.mark('mori-ready'); });           // 둘러 찍은 뒤에 더해진 재질(병 유리 등)
 frame();

@@ -20,12 +20,13 @@ export function findChrome() {
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // url을 열고 { send, ev, shot, logs, close }를 돌려줌. touch: true면 터치 화면으로 흉내 냄
-export async function open(url, { w = 1600, h = 900, touch = false, out = '.' } = {}) {
+// flags: Chrome에 더 넘길 실행 옵션(예: 프레임 제한을 풀어 그리는 비용을 잴 때 ['--disable-gpu-vsync', '--disable-frame-rate-limit'])
+export async function open(url, { w = 1600, h = 900, touch = false, out = '.', flags = [] } = {}) {
   mkdirSync(out, { recursive: true });
   const port = 9333 + Math.floor(Math.random() * 500);
   const gpu = platform() === 'win32' ? ['--use-angle=d3d11'] : [];   // Windows는 D3D11로 GPU를 씀(없으면 WebGL이 느린 소프트웨어로 돎)
   const chrome = spawn(findChrome(), ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${join(tmpdir(), `mori-cdp-${port}`)}`,
-    '--enable-gpu', ...gpu, '--ignore-gpu-blocklist', `--window-size=${w},${h}`, '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: 'ignore' });
+    '--enable-gpu', ...gpu, '--ignore-gpu-blocklist', `--window-size=${w},${h}`, '--autoplay-policy=no-user-gesture-required', ...flags, 'about:blank'], { stdio: 'ignore' });
   let list;
   for (let i = 0; i < 200 && !list?.length; i++) { try { list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); } catch { /* 아직 안 뜸 */ } if (!list?.length) await sleep(250); }
   if (!list?.length) { chrome.kill(); throw new Error('Chrome 디버그 포트에 연결하지 못함'); }

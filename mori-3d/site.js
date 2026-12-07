@@ -245,7 +245,7 @@ async function startTouch(k, smooth, fromJourney, opts) {
   await import('./touch/touch.js');
   if (flash) {                                                                     // 풍경이 다 펼쳐진 뒤 흰 막을 걷음
     const lift = () => { flash.style.opacity = 0; setTimeout(() => flash.remove(), 1000); };
-    addEventListener('mori-open', lift, { once: true }); setTimeout(lift, 6000);
+    addEventListener('mori-open', lift, { once: true }); setTimeout(lift, 25000);   // 2026-12-07 6초 → 25초: 셰이더를 뒤에서 준비하는 동안(느린 기기) 덜 열린 화면이 드러나지 않게
   }
   syncTop();                                                                       // touch.js가 바꾼 제목을 탭 제목에도
   const root = document.documentElement;
@@ -253,8 +253,8 @@ async function startTouch(k, smooth, fromJourney, opts) {
   if (switched) {                                                                  // 바깥 틀이 뒤에서 불러 둔 화면: 풍경이 다 펼쳐지면 덮개 없이 드러내고 바깥 틀에 바꿔 달라고 알림
     let done = false;
     const go = () => { if (done) return; done = true; root.classList.add('noveil'); reveal(); requestAnimationFrame(() => requestAnimationFrame(() => { try { parent.moriReady?.(window); } catch { /* 틀 밖 */ } })); };
-    addEventListener('mori-open', go, { once: true }); setTimeout(go, 8000);
-  } else reveal();   // 준비되면 어두운 덮개를 걷음(둘러보기에서 이어 들어온 경우엔 덮개 없이 그대로)
+    addEventListener('mori-open', go, { once: true }); setTimeout(go, 25000);   // 2026-12-07 8초 → 25초(위와 같은 이유)
+  } else (window.mori?.ready || Promise.resolve()).then(reveal);   // 2026-12-07 풍경 셰이더가 준비된 뒤에. 준비되면 어두운 덮개를 걷음(둘러보기에서 이어 들어온 경우엔 덮개 없이 그대로)
   document.querySelectorAll('#kinds a').forEach((a) => { a.onclick = (e) => {                   // 다른 촉감으로: 어둡게 덮고 넘어감. 브금은 끊지 않고(풍경에서 꺼져 있었다면 다시 올리며) 이어 감
     e.preventDefault(); if (a.getAttribute('aria-current')) return;
     try { sessionStorage.setItem('moriSwitch', '1'); } catch { /* 저장 못 하면 예전처럼 기계 장면부터 */ }

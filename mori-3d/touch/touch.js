@@ -24,7 +24,9 @@ const KNAME = { 1: 'wave', 2: 'blanket', 3: 'cloud', 4: 'moss', 5: 'pool' }[KIND
 document.title = `mori · ${KD.name}`;
 $('.kicker').textContent = `No. ${KD.no} · mori에서 처음 만나는 촉감`; $('h1').textContent = KD.name; $('#sense').textContent = KD.sense;
 document.querySelectorAll('#kinds a').forEach((a) => { if (a.dataset.k === KNAME) a.setAttribute('aria-current', 'page'); });
-S.setActive(true); S.setMode('tour'); S.place(KIND);
+// 2026-12-07 풍경용 셰이더가 뒤에서 다 준비될 때까지(맨 아래 warm) 그리기를 멈춰 둠: 준비 전에 그리면 그 순간 수십 개를 한꺼번에 기다리느라 화면이 8초 + 2초쯤 통째로 얼었음
+S.setActive(false); S.setMode('tour'); S.place(KIND);
+let warmDone; const warmReady = new Promise((r) => { warmDone = r; });
 X.setDock(1); J.light.intensity = 0.65; X.sway = 0.05;
 const jp = X.dockTop();                                // 병이 놓인 자리
 const narrow = () => camera.aspect < 0.8;
@@ -93,7 +95,8 @@ tScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMateria
       float px=1./${TN}.;
       vec4 c=texture2D(uPrev,vUv);
       float n=texture2D(uPrev,vUv+vec2(px,0.)).r+texture2D(uPrev,vUv-vec2(px,0.)).r+texture2D(uPrev,vUv+vec2(0.,px)).r+texture2D(uPrev,vUv-vec2(0.,px)).r;
-      float h=(n*.5-c.g)*.994;
+      // 2026-12-07 물결이 화면을 다 덮고 오래 남아 과했음: 빨리 잦아들게(.994 → .982, 1초에 약 1/3로) 하고, 격자 크기의 잔 고리는 이웃 평균과 살짝 섞어 지움
+      float h=mix((n*.5-c.g)*.982,n*.25,.05);
       float w=exp(-pow(seg(vUv,uA,uB)/uRad,2.));
       h=mix(h,min(h,-uStr*w),min(1.,.5*uK));
       float e=min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y));h*=mix(.9,1.,smoothstep(0.,.08,e));   // 가장자리에서 되튀지 않게 잦아듦
@@ -524,7 +527,8 @@ if (POOL) sea.material = new THREE.ShaderMaterial({
       // 아주 느린 너울과 비단 같은 잔결(바람이 없어 거의 거울)
       float e=.05,s0=fbm(p*.6+uTime*.03),sx=fbm(p*.6+vec2(e*.6,0.)+uTime*.03),sz=fbm(p*.6+vec2(0.,e*.6)+uTime*.03);
       float f0=vnoise(p*vec2(5.,14.)+vec2(0.,uTime*.12));
-      vec3 N=normalize(vec3(-hx*${TN}.*.5-(sx-s0)/e*.012,1.,-hz*${TN}.*.5-(sz-s0)/e*.012)+vec3(0.,0.,(f0-.5)*.012*nk));
+      // 2026-12-07 물결 기울기를 덜 세게 읽음(.5 → .32): 고리가 밝고 어두운 띠로 딱딱 끊기지 않게
+      vec3 N=normalize(vec3(-hx*${TN}.*.32-(sx-s0)/e*.012,1.,-hz*${TN}.*.32-(sz-s0)/e*.012)+vec3(0.,0.,(f0-.5)*.012*nk));
       vec3 R=reflect(-V,N);float fr=.02+.98*pow(1.-max(dot(N,V),0.),5.);
       vec3 refl=skyC(R);
       float m=max(dot(R,L),0.);
@@ -532,7 +536,7 @@ if (POOL) sea.material = new THREE.ShaderMaterial({
       refl+=vec3(.75,.8,.95)*(pow(m,220.)*.6+pow(m,26.)*.08);                    // 달빛 길
       // 물속: 거의 검은 물, 물결이 지나는 자리 아래로 서늘한 빛이 낮게 번짐
       float wave=clamp(abs(h)*2.2+length(vec2(hx,hz))*${TN}.*.4,0.,1.);
-      vec3 deep=vec3(.004,.008,.016)+vec3(.12,.2,.36)*wave*.55+vec3(.05,.08,.14)*smoothstep(.6,0.,dj)*.15;
+      vec3 deep=vec3(.004,.008,.016)+vec3(.12,.2,.36)*wave*.38+vec3(.05,.08,.14)*smoothstep(.6,0.,dj)*.15;
       vec3 col=mix(deep,refl,fr);
       col+=vec3(.6,.7,.95)*pow(max(dot(N,normalize(L+V)),0.),900.)*1.2*nk;         // 물결 마루에 맺힌 달빛 반짝임
       col=mix(col,vec3(.035,.05,.10),1.-exp(-vDist*.04));
@@ -1158,9 +1162,18 @@ const vol = KIND === 3 && !new URLSearchParams(location.search).has('flat') && h
 const bgShop = scene.background.clone(), bgSky = new THREE.Color(0x05080f);
 // 쏟은 뒤 물건에 비치는 주변 빛: 가게 실내 반사 대신 실제 밤하늘 사진(Poly Haven Clarens Night 02, CC0)
 const envShop = scene.environment; let envNight = null;
-new RGBELoader().load(new URL('../assets/env/night.hdr', import.meta.url).href, (t) => {
+// 2026-12-07 밤하늘 사진을 반사용으로 바꾸는 셰이더를 처음 쓰는 순간 1.5초쯤 통째로 멈췄음: 사진을 받는 동안 그래픽 드라이버가 뒤에서 미리 컴파일하게 하고, 다 된 뒤에 바꿈(8초가 지나면 그냥 진행)
+const pmNight = new THREE.PMREMGenerator(renderer), pmRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+renderer.setRenderTarget(pmRT); pmNight.compileEquirectangularShader(); renderer.setRenderTarget(null);   // 실제로 그릴 때와 같은 조건(버퍼에 그림)으로 컴파일
+const pmReady = () => new Promise((res) => {
+  const t0 = performance.now();
+  const ck = () => { const pr = renderer.properties.get(pmNight._equirectMaterial)?.currentProgram; if (!pr || pr.isReady() || performance.now() - t0 > 8000) res(); else setTimeout(ck, 30); };
+  ck();
+});
+new RGBELoader().load(new URL('../assets/env/night.hdr', import.meta.url).href, async (t) => {
   t.mapping = THREE.EquirectangularReflectionMapping;
-  const pm = new THREE.PMREMGenerator(renderer); envNight = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose();
+  await pmReady();
+  envNight = pmNight.fromEquirectangular(t).texture; pmNight.dispose(); pmRT.dispose(); t.dispose();
   if (seaU.uSky.value > 0) scene.environment = envNight;
 });
 function world(isSky) {
@@ -1295,6 +1308,7 @@ async function reseal() {
 }
 // 병이 받침에 놓이면 기계가 읽고 곧바로 주변이 바뀜. 위의 병 이름으로 바꿔 들어온 경우엔 새 병이 받침에 내려앉는 것부터 보여 줌
 (async () => {
+  await warmReady;                                                                    // 2026-12-07 셰이더가 다 준비된 뒤에 시작(위 warmReady)
   if (window.__moriDirect) {                                                         // 2026-12-03: 가게(실사)에서 '풍경 펼치기'로 오면 3D 카운터·병 장면 없이 바로 풍경
     await new Promise((r) => setTimeout(r, 0));                                       // 모듈(소리 등)이 다 준비된 뒤에 엶
     const q0 = Q; Q = 0.25; await open(); Q = q0;                                    // 줄인 움직임 모드와 같은 배율(검증된 길)로 흰 막 뒤에서 빨리 펼침
@@ -1594,8 +1608,9 @@ X.hooks.push((dt, time) => {
       tU.uStr.value = on ? 0.25 + 0.75 * press : 0;
       tU.uRad.value = (0.07 + 0.04 * press) / TR;
     } else if (POOL) {                                  // 물: 스치면 가늘게, 누르면 손끝만큼 눌렸다가 떼면 물결
-      tU.uStr.value = on ? 0.06 + 0.5 * press : 0;
-      tU.uRad.value = (0.02 + 0.025 * press) / TR;
+      // 2026-12-07 물결 높이를 절반 아래로, 손자국은 조금 넓게(고리가 굵고 낮게 번지도록)
+      tU.uStr.value = on ? 0.025 + 0.2 * press : 0;
+      tU.uRad.value = (0.03 + 0.03 * press) / TR;
     } else {
       tU.uStr.value = on ? 0.1 + 0.32 * press : 0;     // 스칠 때는 거의 안 파이고, 눌러도 얕게
       tU.uRad.value = (0.08 + 0.05 * press) / TR;
@@ -1689,7 +1704,7 @@ muteBtn.onclick = () => { muted = !muted; window.moriBgm?.mute(muted); if (maste
 showMute();
 
 console.assert(lumps.length > 0 && cork.isMesh && half !== undefined, 'mori touch: 병 부품을 찾지 못함');
-window.mori = { vol, drops, spill, content, cam, J, open, reseal, get state() { return state; }, corkAt, seaU, tU, P_SEA, P_JAR, renderer };
+window.mori = { vol, drops, spill, content, cam, J, open, reseal, ready: warmReady, get state() { return state; }, corkAt, seaU, tU, P_SEA, P_JAR, renderer };
 
 // ── 미리 데우기: 밤하늘로 넘어가는 순간 처음 쓰는 셰이더(조명 조합이 바뀌면 모든 재질이 다시 컴파일됨)와 텍스처를
 // 불러올 때 미리 만들어 둠. 안 하면 쏟은 뒤 전환 때 0.1~0.3초씩 멈칫함
@@ -1702,9 +1717,20 @@ function warm() {
   texs.forEach((t) => { if (t.image || t.isRenderTargetTexture) renderer.initTexture(t); });
   const cc = () => renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera);   // 가능하면 그래픽 드라이버가 뒤에서 나눠 컴파일(화면을 멈추지 않음)
   renderer.setRenderTarget(warmRT);                    // 실제로는 블룸용 버퍼에 그리므로(톤매핑·색공간이 화면과 다름) 같은 조건으로 컴파일
-  cc();                                                // 가게 불빛과 달빛이 함께 켜진 전환 중의 조합
-  world(true); cc();                                   // 달빛만 남은 열린 뒤의 조합
+  const a = cc();                                      // 가게 불빛과 달빛이 함께 켜진 전환 중의 조합
+  // 2026-12-07 전환 중에는 병·내용물이 옅어지며 투명 재질로 바뀜(fadeJar·fadeLumps) → 그 모습의 셰이더도 미리(안 하면 열리는 끝에 2초쯤 멈춤)
+  fadeJar(0.99); fadeLumps(0.99); const a2 = cc();
+  world(true); const b = cc();                         // 달빛만 남은 열린 뒤의 조합
+  fadeJar(1); fadeLumps(1);
   renderer.setRenderTarget(null);
   world(false); hidden.forEach((o) => { o.visible = false; });
+  renderer.setRenderTarget(warmRT); const c = cc(); renderer.setRenderTarget(null);   // 2026-12-07 가게 불빛만 켜진 지금 조합(풍경용으로 새로 더한 물체들)
+  return Promise.all([a, a2, b, c]);
 }
-warm(); props?.ready?.then(warm);
+// 2026-12-07 세 조합이 다 컴파일되면 그리기를 다시 켜고 시작 신호(warmReady)를 줌. 20초가 지나면 그냥 진행.
+// 풍경에 놓는 모델(이끼 바위·유목)은 4초까지만 기다리고, 더 늦게 오면 왔을 때 다시 컴파일
+const lateMs = (ms) => new Promise((r) => setTimeout(r, ms));
+Promise.race([warm(), lateMs(20000)])
+  .then(() => (props?.ready ? Promise.race([props.ready.then(warm), lateMs(4000)]) : null))
+  .catch(() => {})
+  .then(() => { S.setActive(true); performance.mark('mori-warm'); warmDone(); });

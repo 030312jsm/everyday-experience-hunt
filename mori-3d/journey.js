@@ -41,6 +41,15 @@ uniform sampler2D tA,tB,tC;
 uniform float uMix,uClip,uPress,uAspect,uTime,uOA,uOB;
 uniform vec2 uP;
 uniform vec3 uCT;
+// 2026-12-07 사용자: "처음 들어갔을 때 이미지 화질이 깨져 보임". 전환 영상은 1280x720이라 큰 화면에서 늘어나 흐리고, 어두운 면은 압축 띠가 보였음.
+// uSA·uSB·uSC = 영상마다 (한 화소 가로, 세로, 선명하게 할 양). 화면이 영상보다 클 때만 그만큼 윤곽을 살리고(tap), 끝에 화면 화소 크기의 고운 입자를 얹어 띠·뭉개짐을 가림
+uniform vec3 uSA,uSB,uSC;
+vec3 tap(sampler2D t,vec2 uv,vec3 s){
+  vec3 c=texture2D(t,uv).rgb;
+  if(s.z<=0.)return c;
+  vec3 b=(texture2D(t,uv+vec2(s.x,0.)).rgb+texture2D(t,uv-vec2(s.x,0.)).rgb+texture2D(t,uv+vec2(0.,s.y)).rgb+texture2D(t,uv-vec2(0.,s.y)).rgb)*.25;
+  return c+clamp(c-b,-.07,.07)*s.z;
+}
 vec2 cover(vec2 uv){vec2 c=uv-.5;float s=uAspect/(16./9.);if(s>1.)c.y/=s;else c.x*=s;return c+.5;}
 // 2026-12-05 병 사이 배경을 스크롤 방향으로 밀며 바꿈(o = 영상 높이 비율). 밀린 만큼 살짝 당겨 가장자리가 비지 않게
 vec2 push(vec2 c,float o){return (c-.5)/(1.+2.2*abs(o))+.5+vec2(0.,o);}
@@ -51,11 +60,13 @@ void main(){
   vec2 uv=uP+(vUv-uP)*(1.-.16*k);
   uv+=vec2(sin(uTime*.7+vUv.y*5.),cos(uTime*.6+vUv.x*4.))*.0012*uPress;
   vec2 c=cover(uv);
-  vec3 col=mix(texture2D(tA,push(c,uOA)).rgb,texture2D(tB,push(c,uOB)).rgb,uMix);
-  col=mix(col,texture2D(tC,.5+uCT.z*(c-.5)+uCT.xy).rgb,uClip);
+  vec3 col=mix(tap(tA,push(c,uOA),uSA),tap(tB,push(c,uOB),uSB),uMix);
+  col=mix(col,tap(tC,.5+uCT.z*(c-.5)+uCT.xy,uSC),uClip);
   float rim=exp(-pow(sqrt(r2)-.11,2.)/.0012)*uPress;
   col+=vec3(.89,.68,.41)*rim*.05;
   vec2 v=vUv-.5;col*=1.-dot(v,v)*.55;
+  vec2 g=gl_FragCoord.xy+floor(uTime*24.)*vec2(37.,17.);
+  col+=(fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453)-.5)*.022;   // 가게 3D의 필름 입자(0.022)와 같은 세기: 3D에서 영상으로 넘어갈 때 질감이 이어짐
   gl_FragColor=vec4(col,1.);
 }`;
 
@@ -109,7 +120,7 @@ export function createJourney({ kinds, onPick, onExit, onCover, onAlign }) {
 
   // ── 그리기: WebGL이 안 되면 영상 원본을 그대로 겹쳐 보여 줌(nogl) ──
   let gl = null;
-  const U = { tA: { value: null }, tB: { value: null }, tC: { value: null }, uMix: { value: 0 }, uClip: { value: 0 }, uPress: { value: 0 }, uAspect: { value: 1 }, uTime: { value: 0 }, uP: { value: new THREE.Vector2(0.5, 0.5) }, uOA: { value: 0 }, uOB: { value: 0 }, uCT: { value: new THREE.Vector3(0, 0, 1) } };
+  const U = { tA: { value: null }, tB: { value: null }, tC: { value: null }, uMix: { value: 0 }, uClip: { value: 0 }, uPress: { value: 0 }, uAspect: { value: 1 }, uTime: { value: 0 }, uP: { value: new THREE.Vector2(0.5, 0.5) }, uSA: { value: new THREE.Vector3() }, uSB: { value: new THREE.Vector3() }, uSC: { value: new THREE.Vector3() }, uOA: { value: 0 }, uOB: { value: 0 }, uCT: { value: new THREE.Vector3(0, 0, 1) } };
   const tex = new Map();
   try {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -139,6 +150,8 @@ export function createJourney({ kinds, onPick, onExit, onCover, onAlign }) {
   // 2026-12-04 다이브 영상이 도는 중인지: 그동안은 영상을 <video>로 직접 띄우므로 캔버스는 그리지 않음(손 눌림도 없음)
   let diving = false;
   const align = (on, ms) => { aligned = on; onAlign?.(on, ms); };
+  // 2026-12-07 영상이 화면에서 몇 배로 늘어나는지에 맞춰 선명하게 할 양을 정함: 1배(1080p 영상을 1080 화면에)면 0, 1.5배(720p 영상)면 약 0.9, 그 이상은 1.4까지
+  const sharp = (u, v) => { const w = v.videoWidth, h = v.videoHeight; if (!w) return u.set(0, 0, 0); const k = Math.max(canvas.width / w, canvas.height / h); u.set(1 / w, 1 / h, Math.max(0, Math.min(1.4, (k - 1) * 1.8))); };
   function frame(t) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min((t - last) / 1000 || 0, 0.1); last = t;
@@ -148,7 +161,7 @@ export function createJourney({ kinds, onPick, onExit, onCover, onAlign }) {
     U.uPress.value += (target - U.uPress.value) * Math.min(1, dt * (target > U.uPress.value ? 6 : 2.4));
     U.uP.value.set(P.x, P.y); U.uTime.value = t / 1000;
     root.style.setProperty('--px', ((P.x - 0.5) * 2).toFixed(3)); root.style.setProperty('--py', ((0.5 - P.y) * 2).toFixed(3));
-    if (gl) { if (!diving) { U.tA.value = tex.get(front); U.tB.value = tex.get(back); U.tC.value = tex.get(vC); gl.renderer.render(gl.scene, gl.cam); } }
+    if (gl) { if (!diving) { U.tA.value = tex.get(front); U.tB.value = tex.get(back); U.tC.value = tex.get(vC); sharp(U.uSA.value, front); sharp(U.uSB.value, back); sharp(U.uSC.value, vC); gl.renderer.render(gl.scene, gl.cam); } }
     else { front.style.opacity = 1; front.style.zIndex = -3; back.style.opacity = U.uMix.value; back.style.zIndex = -2; vC.style.opacity = U.uClip.value; vC.style.zIndex = -1; }
   }
 
