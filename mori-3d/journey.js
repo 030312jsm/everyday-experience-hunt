@@ -6,6 +6,7 @@
 // 손(마우스·손가락)이 닿은 자리는 표면이 살짝 눌린 듯 휘어짐: 영상을 '보는' 데서 '만져 보고 싶은' 쪽으로.
 // 영상 목록과 만든 방법은 img/journey/README.md
 import * as THREE from 'three';
+import { createCounterArt } from './counter-art.js?v=fold17e';
 import { glassView, glassUniforms, createLens } from './inside.js';
 import { memories, visit, keep, setTag, tagOf } from './memory.js';
 import { nametag, flyFrom } from './nametag.js';
@@ -231,7 +232,7 @@ export function gesture(onStep, enabled = () => true, isBusy = () => false, sign
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 // 2026-12-16 offer는 선반에서 방금 누른 병의 화면 좌표를 반환하는 함수를 준비한다.
-export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBottle, useWebGL = true }) {
+export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBottle, table, useWebGL = true }) {
   // 병을 열고 촉감으로 넘어가면 이전 화면의 손, 화면 회전, 키보드 추적을 모두 끊는다.
   const events = new AbortController();
   const watchWindow = (type, fn, options) => window.addEventListener(type, fn, { ...options, signal: events.signal });
@@ -302,7 +303,7 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
   const tex = new Map();
   // 2026-12-15 사진으로 둘러볼 때는 3D 장치 없이도 같은 병과 끈, 종이표를 움직이도록 원본 영상을 겹침.
   if (useWebGL) try {
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: !!table, antialias: !!table, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: U, depthTest: false })));
@@ -310,6 +311,23 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
     gl = { renderer, scene, cam };
   } catch { gl = null; }
   if (!gl) root.classList.add('nogl');
+  // 2026-12-17 원본 24fps. t_gate 92장, t_moss 65장. 둘 다 마지막 움직임까지 같은 시계로 잰다.
+  const openMS=92*1000/24, landscapeMS=65*1000/24;
+  const art=gl && table ? createCounterArt(gl.renderer,table,reduce) : null;
+  if(!art)root.classList.add('paper-gate');
+  let pausedRoom=false;
+  // 가게가 보이지 않는 구간에는 무거운 매장과 유리병을 두 번 그리지 않는다.
+  function roomPause(value){
+    if(pausedRoom===value)return;
+    pausedRoom=value;onCover?.(value);
+  }
+  function endArt() {
+    art?.end();
+    holder.style.removeProperty('--arrive');
+    holder.style.removeProperty('--arrival-y');
+    root.style.removeProperty('--reveal-room');
+    root.classList.remove('unfold','unfold-out','unfold-floor','unfold-back');
+  }
   // 병 바로 아래에서 원단이 가장 높은 지점(영상 위쪽이 0). 중앙만 일치시키고 종횡비는 유지한다.
   const crest = { moss:.726, wave:.72, blanket:.77, cloud:.777, pool:.748 };
   // 굽 바로 아래 재질을 비추는 칸. 변형 행렬을 매 프레임 읽지 않고 크기가 바뀔 때만 잰다.
@@ -369,17 +387,38 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
     const target = reduce || hand.on || mode === 'cork' ? 0 : Math.max(P.down ? 1 : 0, P.v * 0.55);
     U.uPress.value += (target - U.uPress.value) * Math.min(1, dt * (target > U.uPress.value ? 6 : 2.4));
     U.uP.value.set(P.x, P.y); U.uTime.value = t / 1000;
+    const fold=art?.active;
+    if(fold && art.phase<=1 && cur===0){
+      art.draw(dt,P,U.uPress.value,.75);
+      if(art.phase>.76 && !root.classList.contains('unfold-out'))roomPause(true);
+      return;
+    }
     // 지금 병에만 적음(예전엔 #journey에 적어 매 프레임 글과 단추까지 모두 다시 계산했음)
     const { style } = jars[SCENES[cur || lit].id].wrap;
     style.setProperty('--px', ((P.x - 0.5) * 2).toFixed(3)); style.setProperty('--py', ((0.5 - P.y) * 2).toFixed(3));
     inspectGlass(dt);
-    if (cur > 0) warmth(t, dt);
+    if (cur > 0 && !fold) warmth(t, dt);
     if (swinging) swayPaper(dt);
-    if (active && mode !== 'enter') reflectGlass(jars[SCENES[cur || lit].id], dt);
+    if (active && mode !== 'enter' && cur>0 && (!fold||art.phase>1.48)) reflectGlass(jars[SCENES[cur || lit].id], dt);
     U.uFoot.value.w = cur > 0 && mode === 'jar' && !busy ? (heat[SCENES[cur].id] || 0) : 0;
     U.uFitA.value.copy(crops.get(front.dataset.src) || uncropped);
     U.uFitB.value.copy(crops.get(back.dataset.src) || uncropped);
-    if (gl) { U.tA.value = tex.get(front); U.tB.value = tex.get(back); U.tC.value = tex.get(vC); sharp(U.uSA.value, front); sharp(U.uSB.value, back); sharp(U.uSC.value, vC); gl.renderer.render(gl.scene, gl.cam); }
+    if (gl) {
+      U.tA.value=tex.get(front); U.tB.value=tex.get(back); U.tC.value=tex.get(vC);
+      sharp(U.uSA.value,front);sharp(U.uSB.value,back);sharp(U.uSC.value,vC);
+      if(fold && shown)gl.renderer.clear();else gl.renderer.render(gl.scene,gl.cam);
+      if(fold){
+        if(art.phase>.76 && !root.classList.contains('unfold-out'))roomPause(true);
+        art.crop(crops.get(SCENES[cur||lit].loop));
+        art.draw(dt,P,U.uPress.value,Math.max(.45,Math.min(.85,1-U.uFoot.value.y)));
+        const t=art.phase-1;
+        const shade=E(t,.65,.999), arrival=E(t,1-700/landscapeMS,.998);
+        const settle=E(t,.91,1);
+        root.style.setProperty('--reveal-room',shade.toFixed(3));
+        holder.style.setProperty('--arrive',arrival.toFixed(4));
+        holder.style.setProperty('--arrival-y',(.073*(1-arrival)-.008*Math.sin(Math.PI*arrival)-.005*arrival*(1-settle)).toFixed(4));
+      }
+    }
     else { front.style.opacity = 1; front.style.zIndex = -3; back.style.opacity = U.uMix.value; back.style.zIndex = -2; vC.style.opacity = U.uClip.value; vC.style.zIndex = -1; }
   }
 
@@ -981,10 +1020,22 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
     },reduce?164:690);
     await show;
   }
-  function prime() { loadImages(); }
+  function prime() { loadImages();art?.warm(); }
 
   async function exit() {
     if (!active || mode==='enter' || mode==='leaving') return;
+    if(art?.active){
+      const run=++intro;
+      busy=true;queued=null;tok++;bgTok++;mode='leaving';
+      if(cur>0) { jar(0,false); root.classList.remove('unfold-floor');cur=0; }
+      jc.inert=true;jc.classList.add('out');
+      root.classList.add('unfold-out');
+      pausedRoom=false;onCover?.(false);
+      await art.slide(0,Math.max(160,Math.min(1,art.phase)*openMS));
+      if(run!==intro||!active)return;
+      root.classList.remove('on');
+      stop();busy=false;onCover?.(false);onExit?.();return;
+    }
     mode='leaving';
     ++intro;
     busy=true;tok++;bgTok++;
@@ -1004,6 +1055,7 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
   }
 
   function stop() {
+    endArt();pausedRoom=false;
     endAisle();shelfOrigin=false;settleAim();room.classList.remove("here");
     root.classList.remove('ask-room','in-aisle');
     releaseHand(); clearGlass();
@@ -1096,7 +1148,83 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
     fill('', '요즘 마음이 어떠세요?', [], list, returnArrow(),
       btn('ghost','다섯 병 모두 보기',()=>choose(0)));
   }
+  // 2026-12-17 상판의 마지막 겹이 열리고 있는 동안 질문을 읽을 수 있게 한다.
+  // 한 번 고른 병에서 돌아오면 그 병 아래의 능선이 다시 말려 올라온다.
+  function matchBed(n){
+    const s=SCENES[n];
+    art.theme(s.k,jars[s.id].pic,crops.get(s.loop));
+  }
+  async function tableQuestion(){
+    const run=++intro, prev=cur, fromBottle=prev>0;
+    busy=true;queued=null;tok++;fromCounter=0;cur=0;
+    endAisle(true);shelfOrigin=false;
+    finishFlight();releaseHand();settleAim();clearGlass();
+    mark(0);if(!fromBottle)jar(0,false);room.classList.remove('here');
+    root.dataset.cam=fromBottle?'jar':'mood';root.dataset.mode='ask';mode='unfold';
+    hit.removeAttribute('tabindex');hit.setAttribute('aria-hidden','true');
+    root.classList.remove('tip','poem','presenting','ask-room','in-aisle');
+    root.classList.add('on','unfold');
+    jc.inert=true;jc.classList.add('out');
+    if(fromBottle) {
+      lit=prev;pausedRoom=true;matchBed(prev);
+      holder.style.setProperty('--arrive','1');
+      holder.style.setProperty('--arrival-y','0');
+      root.style.setProperty('--reveal-room','1');
+      root.classList.add('unfold-back','unfold-floor');
+      art.slide(2,0);
+    } else {
+      pausedRoom=false;onCover?.(false);
+      front.pause();back.pause();++bgTok;cover(0);
+      art.slide(0,0);
+    }
+    startDetail();
+    const ok=await art.slide(1,fromBottle ? landscapeMS : openMS,fromBottle ? .83 : .771);
+    if(!ok||run!==intro||!active)return;
+    if(fromBottle){++bgTok;front.pause();back.pause();cover(0);jar(0,false);}
+    root.classList.remove('unfold-back','unfold-floor');
+    await turn('mood',0);
+    if(run===intro&&active&&byShelfKey)rows()[lit-1]?.focus({preventScroll:true});
+  }
+  async function tablePick(n) {
+    const run=++intro;
+    tok++;busy=true;queued=null;
+    jc.inert=true;jc.classList.add('out');
+    mode='unfold';mark(0);
+    if(!n && offer && !visit.opened.length){
+      // 다섯 병 모두 보기는 원탁을 원위치에 놓고 실제 진열장으로 이어진다.
+      root.classList.add('unfold-out');
+      pausedRoom=false;onCover?.(false);
+      const back=await art.slide(0,openMS*Math.min(1,art.phase));
+      if(!back||run!==intro||!active)return;
+      const aisleView=offer?.(SCENES[lit].k);
+      if(aisleView?.walk){
+        cancelAnimationFrame(raf);endArt();
+        return walkTo(0,aisleView);
+      }
+      n=suggested();lit=n;art.slide(1,0);root.classList.remove('unfold-out');
+    }
+    if(!n)n=suggested();
+    // 첫 문장이 뜨자마자 골라도 마지막 겹을 자르지 않는다.
+    if(art.phase!==1)await art.settled();
+    if(run!==intro||!active)return;
+    cur=lit=n;fromCounter=0;matchBed(n);
+    root.classList.add('unfold-floor');root.dataset.cam='jar';
+    mark(n);cover(n);scenery(n,0);ahead(n);
+    holder.style.setProperty('--arrive','0');
+    const finish=art.slide(2,landscapeMS,.645);
+    const {low,top}=jars[SCENES[n].id];
+    await Promise.race([Promise.allSettled([low.decode(),top.decode()]),wait(400)]);
+    if(run!==intro||!active)return;
+    if(!await finish)return;
+    if(run!==intro||!active)return;
+    matchBed(n);jar(n);root.dataset.mode='take';
+    if(!reduce)await art.settled();
+    if(run!==intro||!active)return;
+    endArt();
+    await turn('jar',0);
+  }
   async function question(){
+    if(art)return tableQuestion();
     const token=++intro;
     busy=true;queued=null;cur=0;
     endAisle(true);
@@ -1108,7 +1236,7 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
     root.classList.remove('tip','poem','presenting');
     root.classList.add('on','in-aisle','ask-room');
     onCover?.(false);
-    await turn('mood',207);
+    await turn('mood',reduce ? 90 : 398);
     if(token!==intro||!active||mode!=='mood')return;
     if(byShelfKey)rows()[lit-1]?.focus({preventScroll:true});
   }
@@ -1125,7 +1253,8 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
     later(()=>{
       if(!active||token!==intro||mode!=='mood')return;
       queued=null;
-      const view=useWebGL ? offer?.(SCENES[lit].k) : photoRack();
+      if(art)return tablePick(n);
+      const view=useWebGL ? offer?.(SCENES[lit].k) : n ? null : photoRack();
       root.classList.remove('ask-room');
       if(view?.walk) return walkTo(0,view);
       // 돌아온 카운터는 손에 든 병으로 이어지는 기존 짧은 길을 유지한다.
@@ -1269,7 +1398,7 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
     const s = SCENES[cur], m = memories[s.id], K = kinds[s.k];
     write(s, tagOf(s.id)); mark(cur); pull(0); hand.until = 0;
     const backLabel = shelfOrigin ? '← 선반에 놓기' : visit.asked ? '← 마음 다시 고르기' : '← 처음 질문으로';
-    const back = fromCounter===cur ? returnArrow() : btn(shelfOrigin ? 'ghost to-shelf' : 'ghost', backLabel, () => go(0));
+    const back = fromCounter===cur ? returnArrow() : btn(shelfOrigin ? 'ghost to-shelf' : 'ghost to-heart', backLabel, () => go(0));
     fill('', K.name, [], btn('cta', '이 병 고르기', openJar), back);
     poem.replaceChildren(...m.poem.map((t) => el('span', '', t)));
     if (!reduce) changeSurface(s.id);
@@ -1993,6 +2122,10 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
     const { key } = e, on = e.target.closest?.('button,a,[role=button]');
     const arrow = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[key];
     const run = (fn) => { const m = mode; e.preventDefault(); if (!e.repeat) act(() => { if (mode === m) fn(); }); };
+    if (mode==='unfold') {
+      if (key==='Escape'&&!e.repeat){e.preventDefault();exit();}
+      return;
+    }
     if (mode==='walk' || mode==='take' || mode==='replace') {
       if (key==='Escape' && !e.repeat) { e.preventDefault(); exit(); }
       if ((key==='Enter' || key===' ') && mode==='walk' && !e.repeat) { e.preventDefault(); aisle?.skip(); }
@@ -2055,7 +2188,7 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
   function destroy() {
     if (freed) return;
     freed=true;stop();
-    lens.dispose();
+    art?.dispose();lens.dispose();
     // 2026-12-15 병을 둘러보며 받은 영상은 촉감 화면에 닿으면 더 쓰지 않음.
     clothObserver.disconnect();
     events.abort();

@@ -1,6 +1,7 @@
 // 첫 화면 → 홀에서 맞이하는 말 → 공간 여정(journey.js) → 촉감 화면(touch/) → 돌아온 가게 → 나가기
 import * as S from './store.js';
-import { createJourney, gesture, createShelf } from './journey.js';
+import { counterSurface } from './counter-art.js?v=fold17e';
+import { createJourney, gesture, createShelf } from './journey.js?v=fold17e';
 import { memories, visit, placedName, leave } from './memory.js';
 import { counterTags, foldSlip } from './counter-tags.js';
 import { rise, resurface } from './well.js';
@@ -15,9 +16,11 @@ const TOUCH = Object.fromEntries(Object.entries(NAME).map(([k, n]) => [k, `./?k=
 // 2026-12-04 공간 여정: 홀(02) 다음은 3D 선반 대신 '신비로운 공간 → 병 다섯을 하나씩' 영상 여정(journey.js), 병을 고르면 그 병의 촉감 공간으로.
 // 주소에 ?journey=0을 붙이면 예전 3D 흐름(선반 → 기계 → 인식)으로 비교해 볼 수 있음
 const JOURNEY = !/[?&]journey=0/.test(location.search);
+// 2026-12-17 가게에 있는 원탁을 질문의 첫 단면으로 쓴다. 원탁을 누를 때도 같은 길을 따른다.
+const table = JOURNEY ? counterSurface(S.X) : null;
 let J = JOURNEY ? newJourney() : null;
 function newJourney() { return createJourney({
-  kinds: S.KINDS, primeBottle: S.primeBottle,
+  kinds: S.KINDS, primeBottle: S.primeBottle, table,
   onPick: (k, opts) => startTouch(k, opts || {}),
   onCover: (on) => { S.setActive(!on); if (on) covered(); },
   onExit: uncovered,
@@ -168,6 +171,24 @@ function mountRack(){
   return rack;
 }
 const rack = J ? mountRack() : null;
+if (table) {
+  const overTable=e=>store.dataset.at==='hall' && !store.inert && !store.hidden && !J.active &&
+    !e.target.closest('button,a,input,[role=button]') && table.over(e.clientX,e.clientY);
+  let hold;
+  addEventListener('pointermove',e=>{
+    if (e.pointerType!=='touch') store.classList.toggle('near-counter',overTable(e));
+  },{passive:true});
+  addEventListener('pointerdown',e=>{
+    hold=e.isPrimary&&!e.button&&overTable(e) ? {id:e.pointerId,x:e.clientX,y:e.clientY} : null;
+  },{passive:true});
+  addEventListener('pointercancel',()=>{hold=null;});
+  addEventListener('pointerup',e=>{
+    const h=hold;hold=null;
+    if (!h || h.id!==e.pointerId || Math.hypot(h.x-e.clientX,h.y-e.clientY)>9 || !overTable(e)) return;
+    store.classList.remove('near-counter');
+    yes.click();
+  },{passive:true});
+}
 
 const choose = (i, opts) => {
   labels?.dismiss();
