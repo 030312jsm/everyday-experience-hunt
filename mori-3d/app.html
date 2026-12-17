@@ -15,6 +15,7 @@
 } }
 </script>
 <link rel="preload" as="font" href="assets/vendor/hahmlet/Hahmlet.woff2" type="font/woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="assets/vendor/bodoni-moda/bodoni-moda-latin-standard-normal.woff2" crossorigin>
 <link rel="stylesheet" href="assets/vendor/fonts.css">
 <link rel="modulepreload" href="assets/vendor/three/three.module.min.js">
 <link rel="stylesheet" href="style.css">
@@ -99,6 +100,7 @@ html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([
 @media(prefers-reduced-motion:reduce){#veil p,#enter::after{animation:none!important}}
 </style>
 <script>if (/[?&](k|pick|back)=(cloud|wave|moss|blanket|pool)/.test(location.search)) document.documentElement.className = 'k';</script>   <!-- 2026-12-03 이불·달그늘이 빠져 있어 그 병으로 바꾸면 첫 화면이 보였음 -->
+<script src="opening.js"></script>
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -358,7 +360,21 @@ html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([
     if (info) software=/swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver|lavapipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
   } catch { /* 장치 정보를 감춘 환경은 화면을 그리며 확인 */ }
   const force=new URLSearchParams(location.search).get('render')==='3d';
-  if (gl && (!software || force)) import('./site.js').catch(moriDoor.moduleFailed);
+  if (gl && (!software || force)) {
+    // 2026-12-17 로고가 움직일 때는 파일만 받고, 프레임을 막는 3D 초기화는 로고가 도착한 뒤에 시작한다.
+    if (window.moriOpening) {
+      const preload = (href,rel,as) => {
+        const link = document.createElement('link');
+        link.rel=rel; link.href=href;
+        if (as) { link.as=as; link.crossOrigin='anonymous'; }
+        document.head.append(link);
+      };
+      preload('site.js','modulepreload');
+      for (const id of ['shop_lm','jar','contents']) preload('assets/models/'+id+'.glb','preload','fetch');
+      await window.moriOpening;
+    }
+    import('./site.js').catch(moriDoor.moduleFailed);
+  }
   else moriDoor.basic(software);
 </script>
 <script type="module" src="visit-controls.js"></script>

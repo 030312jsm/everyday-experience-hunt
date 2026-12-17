@@ -164,3 +164,55 @@ body #caption.letter .stitch{display:block;color:#945421;fill:none;stroke:curren
   #bar #mute::before{forced-color-adjust:none;background:ButtonText}
   body #letter .paper,body #caption.letter #message{mask-image:none;clip-path:none;border:1px solid}
 }
+
+/* 2026-12-17 황동 아치의 선을 따라 가게를 연다. 입구가 보일 때부터 간판을 켠다. */
+html.mori-opening::before,#mori-intro{
+  position:fixed;inset:0;z-index:120;background:#100c0a;
+}
+html.mori-opening::before{content:""}
+html.mori-opening #gate::before,html.mori-opening #gate::after{animation-play-state:paused}
+#mori-intro{
+  display:grid;place-items:center;z-index:121;overflow:hidden;isolation:isolate;
+  touch-action:manipulation;user-select:none;
+  background:radial-gradient(ellipse at 50% 53%,#241911 0%,#160f0c 42%,#0c0908 82%);
+}
+#mori-intro .dawn{
+  position:absolute;inset:0;opacity:0;
+  background:radial-gradient(ellipse 30% 48% at 50% 50%,#a3662821,transparent),
+    radial-gradient(ellipse 44% 9% at 50% 55%,#e99c3b0c,transparent);
+}
+#mori-intro.drawing .dawn{animation:mori-warm 2.15s ease-in-out both}
+#mori-intro .seal{display:flex;align-items:center;visibility:hidden;color:var(--amber);will-change:transform}
+#mori-intro.drawing .seal{visibility:visible}
+#mori-intro svg{display:block;overflow:visible;flex:none}
+#mori-intro path{stroke-dasharray:1;stroke-dashoffset:1;animation:mori-draw .8s cubic-bezier(.34,0,.23,1) both}
+#mori-intro path:nth-child(2){animation-delay:95ms}
+#mori-intro path:nth-child(3){animation-delay:190ms}
+#mori-intro path:nth-child(4){animation-delay:320ms;animation-duration:.57s}
+#mori-intro path:nth-child(5){animation-delay:.17s;animation-duration:.52s}
+#mori-intro circle{filter:drop-shadow(0 0 2px #ffbb52);animation:mori-spark .82s .43s both}
+#mori-intro .word{
+  position:relative;display:block;color:var(--white);font:500 32px/1 var(--latin);
+  animation:mori-name .82s .23s cubic-bezier(.2,.68,.16,1) both;
+}
+#mori-intro .word::after{
+  content:'mori';position:absolute;inset:0;color:transparent;
+  background:linear-gradient(110deg,transparent 36%,#f2b565 48%,#ffe7ba 53%,transparent 62%) 100% 50% / 320% 100%;
+  -webkit-background-clip:text;background-clip:text;animation:mori-glint 1.06s .38s ease-in-out both;
+}
+#mori-intro:not(.drawing) .seal *,#mori-intro:not(.drawing) .word::after{animation-play-state:paused}
+@keyframes mori-draw{from{stroke-dashoffset:1;stroke:#fff1be}to{stroke-dashoffset:0;stroke:var(--amber)}}
+@keyframes mori-warm{0%,100%{opacity:0}42%,63%{opacity:1}}
+@keyframes mori-spark{
+  0%{opacity:0;transform:translateY(17px)}
+  43%{opacity:1;transform:translateY(0)}
+  62%{opacity:1}
+  100%{opacity:0;transform:translateY(0)}
+}
+@keyframes mori-name{
+  from{opacity:0;clip-path:inset(-18% 100% -18% -10%);transform:translateY(.11em);filter:blur(.045em)}
+  65%{opacity:1}
+  to{opacity:1;clip-path:inset(-18% -10%);transform:none;filter:blur(0)}
+}
+@keyframes mori-glint{from{background-position:100% 50%}to{background-position:0% 50%}}
+@media(prefers-reduced-motion:reduce){#mori-intro,html.mori-opening::before{display:none}}
