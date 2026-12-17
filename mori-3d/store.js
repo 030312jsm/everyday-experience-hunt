@@ -3024,7 +3024,8 @@ function welcomeDoor() {
   let hand = null, over = false, overButton = false, amount = 0, lean=0;
   const closer=V(.593,1.541,11.747), grip=V(-.782,1.497,4.213);
   function atDoor(e) {
-    if (mode !== 'hero' || entry.disabled || entry.dataset.s !== 'ready' || hero.hidden) return false;
+    if (mode !== 'hero' || entry.disabled || entry.dataset.s !== 'ready' || hero.hidden ||
+        !document.documentElement.classList.contains('door-ready')) return false;
     p.set(2*e.clientX/innerWidth - 1, 1 - 2*e.clientY/innerHeight);
     ray.setFromCamera(p, camera);
     if (!ray.ray.intersectPlane(surface,hit)) return false;
@@ -3043,14 +3044,15 @@ function welcomeDoor() {
   }
   entry.addEventListener('pointerenter',()=>{overButton=true;},option);
   entry.addEventListener('pointerleave',()=>{overButton=false;},option);
-  canvas.addEventListener('pointerdown',e=>{
+  function pressDoor(e) {
     if (!e.isPrimary) { cancel(); return; }
-    if (e.button || hand || !atDoor(e)) return;
-    hand={id:e.pointerId,x:e.clientX,y:e.clientY,max:0,amount:0};
+    if (e.button || hand || entry.dataset.s!=='ready' || (e.currentTarget!==entry && !atDoor(e))) return;
+    hand={id:e.pointerId,x:e.clientX,y:e.clientY,max:0,amount:0,icon:e.currentTarget===entry};
     canvas.setPointerCapture(e.pointerId);
     hover(true);
     canvas.style.cursor='grabbing';
-  },option);
+  }
+  for (const el of [canvas,entry]) el.addEventListener('pointerdown',pressDoor,option);
   canvas.addEventListener('pointermove',e=>{
     if (!e.isPrimary) return;
     if (hand?.id===e.pointerId) {
@@ -3060,7 +3062,7 @@ function welcomeDoor() {
   canvas.addEventListener('pointerup',e=>{
     if (hand?.id!==e.pointerId) return;
     const {tap,open}=window.moriDoor.push(hand,e);
-    const through=(open || (tap && atDoor(e))) && mode==='hero' && !hero.hidden;
+    const through=(open || (tap && (hand.icon || atDoor(e)))) && mode==='hero' && !hero.hidden;
     cancel();
     if (through) entry.click();
   },option);
@@ -3071,9 +3073,22 @@ function welcomeDoor() {
   addEventListener('resize',cancel,option);
   addEventListener('keydown',e=>{if (e.key==='Escape') cancel();},{signal:events.signal});
   document.addEventListener('visibilitychange',()=>{if(document.hidden) cancel();},option);
+  // 손잡이와 함께 움직인다. 유리문을 밀 때는 표시를 걷고 손의 이동만 보여 준다.
+  const anchor=V();
+  let lastX,lastY;
   const frame = (dt) => {
     if (events.signal.aborted) return;
     const outside = mode === 'hero' && !hero.hidden && !entry.disabled;
+    if (outside && entry.dataset.s==='ready') {
+      anchor.set(D.x1-D.x0-.13,1.14,.092).applyMatrix4(door.matrixWorld).project(camera);
+      const x=Math.round((1+anchor.x)*.5*innerWidth), y=Math.round((1-anchor.y)*.5*innerHeight);
+      if (x!==lastX || y!==lastY) {
+        entry.style.setProperty('--door-x',x+'px');entry.style.setProperty('--door-y',y+'px');
+        lastX=x;lastY=y;
+      }
+      entry.classList.toggle('pushing',!!hand);
+      entry.classList.toggle('nearby',over);
+    }
     const catchLight = outside && (over || overButton || document.activeElement === entry);
     amount += ((catchLight ? 1 : 0) - amount) * (1 - Math.exp(-dt * 6.4));
     doorGleam.value = amount;

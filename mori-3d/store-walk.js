@@ -394,10 +394,10 @@ export function atShelf({camera,cam,jars,point,shadow,cut}) {
     carry(0);idle();
     return true;
   }
-  const left=V(),right=V(),heel=V();
+  const left=V(),right=V(),heel=V(),crown=V(),knot=V();
   let handle=null, show=null, hidden=null;
-  // 2026-12-17 손에 들기 전부터 몸체·마개·종이는 확대 화면에서 쓰는 그 한 벌이다.
-  // 옆에서 보는 먼 병과 정면에서 손으로 잡는 병이 겹치지 않도록 한 프레임에서 자리를 넘긴다.
+  // 걸어가거나 옆 칸으로 이동하는 동안에는 같은 입체 병을 유지한다.
+  // 병을 올리는 동안만 손에 들 원본을 겹치고, 되돌리면 같은 경로를 거슬러 간다.
   function conceal(g) {
     if (g===hidden) return;
     if (hidden) hidden.visible=true;
@@ -415,18 +415,28 @@ export function atShelf({camera,cam,jars,point,shadow,cut}) {
     project(left,-.0755,glassMid,0);project(right,.0755,glassMid,0);
     project(heel,0,.00035,.068);
     const wide=Math.hypot((right.x-left.x)*w,(right.y-left.y)*h);
-    const top=wide*(1.251/.742), angle=Math.atan2((a.x-b.x)*w,(a.y-b.y)*h);
+    // 가까이서 내려다본 마개의 윗단과 굽을 그대로 맞추고, 손 안에서만 원본 비율로 돌아간다.
+    project(crown,0,.2357,-.055);
+    const angle=Math.atan2((a.x-b.x)*w,(a.y-b.y)*h);
+    const relax=ease(reach,.29,.52);
+    const height=(crown.y-heel.y)*h/Math.max(.9,Math.cos(angle));
+    const top=lerp(height,wide*(1.251/.742),relax);
     const x=(1+(left.x+right.x)*.5)*w,y=(1-heel.y)*h-.5*top*Math.cos(angle);
     const p={k,x,y,h:top,w:wide,angle,reach,held:ease(contact.weight,0,1),
       swing:j.label ? (tilt[k]-j.label.rotation.z)*(1-ease(reach,.28,.52)) : 0};
-    if (paint) {
-      conceal(paint(reach,p) ? g:null);
-      return;
+    p.detail=ease(reach,.09,.363);
+    // 종이의 구멍은 노끈 매듭에 붙인다. 원근이 강할 때 번호가 두 번 보이지 않게 한다.
+    if (p.detail && relax<1 && j.knot) {
+      const pin=j.knot;
+      project(knot,pin.x,pin.y,pin.z);
+      const dx=(1+knot.x)*w-x,dy=(1-knot.y)*h-y;
+      const co=Math.cos(angle),si=Math.sin(angle);
+      p.pinX=(1-relax)*((dx*co+dy*si)/wide-.1846);
+      p.pinY=(1-relax)*((dy*co-dx*si)/top+.1502);
     }
-    // 옆으로 걸을 때에는 시야를 가리는 칸막이와 실제 옆면을 남긴다.
-    const front=camera.position.z-g.position.z;
-    const near=front>0 && front<1.42 && Math.abs(camera.position.x-g.position.x)<front*.278;
-    conceal(show?.(near ? p:null) ? g:null);
+    const ready=paint ? paint(reach,p) : show?.(p.detail>0 ? p:null);
+    conceal(ready && p.detail===1 ? g:null);
+    if (paint) return;
     if (browser && !motion) {
       const center=i=>{
         const neighbor=jars[i];

@@ -3,10 +3,12 @@
   const root = document.documentElement;
   const q = new URLSearchParams(location.search);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const unlock = () => root.classList.add('door-ready');
   if (reduced.matches || !Element.prototype.animate || history.state?.moriLoad ||
-      ['k','pick','back','scene','light'].some(key => q.get(key))) return;
+      ['k','pick','back','scene','light'].some(key => q.get(key))) return unlock();
 
-  let finish, cover, timer;
+  const hold = 1850, glide = 1850, lights = 2110;
+  let finish, cover, timer, gate, lightStart;
   const events = new AbortController();
   const options = { capture:true, signal:events.signal };
   window.moriOpening = new Promise(resolve => { finish = resolve; });
@@ -16,17 +18,38 @@
     if (events.signal.aborted) return;
     events.abort();
     clearTimeout(timer);
-    root.classList.remove('mori-opening');
+    // 느린 기기에서 3D 준비가 끝나도 사진에서 켠 등을 다시 끄지 않는다.
+    const now = performance.now();
+    if (gate && (!lightStart || now < lightStart)) {
+      gate.style.removeProperty('--start');
+      lightStart = now;
+    }
+    if (gate && window.moriDoor) moriDoor.lightStart = lightStart;
+    // 먼저 문 안쪽까지 밝힌다. 렌더러가 늦어도 손님의 첫 누름은 기억한다.
+    if (!gate || reduced.matches) unlock();
+    else {
+      const remaining = Math.max(0,lightStart+2470-now);
+      const timer = setTimeout(unlock,remaining+70);
+      gate.addEventListener('animationend',function lit(e) {
+        if (e.animationName !== 'gate-open' || e.pseudoElement !== '::after') return;
+        gate.removeEventListener('animationend',lit);
+        clearTimeout(timer); unlock();
+      });
+    }
+    root.classList.remove('mori-opening','mori-travel');
     if (!cover || !soft) { cover?.remove(); finish(); return; }
     cover.style.pointerEvents = 'none';
-    // 간판이 그려지기 시작하면 실제 머리글과 겹쳐서 같은 자리에서 넘긴다.
+    // 실제 머리글로 넘기면서 입장 버튼을 천천히 드러낸다.
+    for (const el of document.querySelectorAll('#bar > :not(.mark),.hero-copy,#caption')) {
+      el.animate([{opacity:0},{}], {duration:720, easing:'ease-out'});
+    }
     const reveal = () => { cover.remove(); finish(); };
     cover.animate([{opacity:1},{opacity:0}], {
-      duration:520, easing:'cubic-bezier(.32,0,.18,1)', fill:'forwards'
+      duration:180, easing:'cubic-bezier(.32,0,.18,1)', fill:'forwards'
     }).finished.then(reveal, reveal);
   }
   const skip = () => uncover();
-  timer = setTimeout(skip, 4500);
+  timer = setTimeout(skip, 6300);
   window.addEventListener('pagehide',skip,options);
   window.addEventListener('keydown',skip,options);
   window.addEventListener('wheel',skip,options);
@@ -35,10 +58,18 @@
   async function play() {
     const mark = document.querySelector('#bar .mark');
     if (!mark || events.signal.aborted) return skip();
+    gate = document.getElementById('gate');
+    const still = document.getElementById('still');
+    if (still) {
+      gate = document.createElement('div');
+      gate.id = 'gate';
+      gate.setAttribute('aria-hidden','true');
+      still.append(gate);
+    }
     cover = document.createElement('div');
     cover.id = 'mori-intro';
     cover.setAttribute('aria-hidden','true');
-    cover.innerHTML = '<div class="dawn"></div><div class="seal">'+
+    cover.innerHTML = '<div class="dusk"></div><div class="dawn"></div><div class="seal">'+
       '<svg viewBox="0 0 34 40" fill="none" stroke="currentColor" stroke-width="1.4">'+
       '<path pathLength="1" d="M2 37V18a15 15 0 0 1 30 0v19"/>'+
       '<path pathLength="1" d="M7 37V18a10 10 0 0 1 20 0v19"/>'+
@@ -87,12 +118,22 @@
     const k = 1/scale;
     const pose = (x,y,s) => 'translate('+x+'px,'+y+'px) scale('+s+')';
     const lift = Math.min(28,innerHeight*.038);
+    // 하나의 시간축에서 이동 중 어두운 가게, 간판, 창 순으로 이어진다.
+    lightStart = performance.now() + lights;
+    gate?.style.setProperty('--start',lights+'ms');
+    root.classList.add('mori-travel');
     cover.classList.add('drawing');
-    const travel = seal.animate([
-      {transform:pose(0,0,1), easing:'cubic-bezier(.56,0,.88,.52)'},
-      {transform:pose(dx*.42,dy*.42-lift,1-(1-k)*.48),offset:.44,easing:'cubic-bezier(.14,.50,.29,1)'},
-      {transform:pose(dx,dy,k)}
-    ],{duration:850,delay:1280,fill:'both'});
+    cover.querySelector('.dusk').animate([{opacity:1},{opacity:0}], {
+      delay:hold, duration:glide-90, easing:'cubic-bezier(.36,0,.26,1)', fill:'both'
+    });
+    // 단일 가감속 곡선을 따라 이동해 중간 지점에서 속도가 튀지 않는다.
+    const arc = Array.from({length:21},(_,i) => {
+      const f = i/20, arch = 4*f*(1-f);
+      return {transform:pose(dx*f,dy*f-lift*arch,1-(1-k)*(f+.045*arch))};
+    });
+    const travel = seal.animate(arc,{
+      duration:glide,delay:hold,easing:'cubic-bezier(.46,0,.18,1)',fill:'both'
+    });
     const w=innerWidth,h=innerHeight;
     window.addEventListener('resize',() => {
       if (Math.abs(innerWidth-w)>2 || Math.abs(innerHeight-h)>24) skip();

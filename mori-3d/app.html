@@ -120,7 +120,7 @@ html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([
     <div class="hero-copy">
       <h1 class="kicker">촉감을 보관하는 가게</h1>
       <p class="lead">종일 차가운 화면만 만진 손을 위한 가게예요.<br>병을 하나 골라 열고, 손으로 만져 보세요.</p>
-      <button id="enter" class="cta" type="button" data-s="wait"><span aria-live="polite">가게 불을 켜고 있어요</span></button>
+      <button id="enter" class="cta door-key" type="button" data-s="wait"><span aria-live="polite">문 열고 들어가기</span></button>
       <p class="note">소리를 켜 두시면 더 좋아요.</p>
     </div>
   </section>
@@ -169,9 +169,14 @@ html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([
 // 소리 끄기와 브금도 여기서 맡아 모듈이 오기 전부터 눌림
 (() => {
   const $ = (id) => document.getElementById(id), root = document.documentElement, hero = $('hero'), b = $('enter'), veil = $('veil'), mute = $('mute');
-  const SAY = { wait: '가게 불을 켜고 있어요', held: '불이 켜지면 바로 들어갈게요', ready: '문 열고 들어가기', fail: '다시 불러오기' };
+  const SAY = { wait: '문 열고 들어가기', held: '문을 열고 있어요', ready: '문 열고 들어가기', fail: '다시 불러오기' };
   const VEIL = { k: '병을 여는 중이에요', pick: '병 앞으로 돌아가는 중이에요', back: '가게로 돌아가는 중이에요' };
-  const set = (s) => { b.dataset.s = s; b.firstChild.textContent = SAY[s]; };
+  const set = (s) => {
+    b.dataset.s = s;
+    b.firstChild.textContent = SAY[s];
+    b.classList.toggle('door-key',s!=='fail');
+    b.setAttribute('aria-busy',String(s==='held'));
+  };
   // 2026-12-16 교실 PC에서 느리더라도 입장 선택을 가로채지 않음. 같은 병으로 가는 가벼운 길만 하나 더 엶.
   let offered = false;
   const link = document.createElement('a');
@@ -195,7 +200,7 @@ html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([
     if ($('still')?.classList.contains('off')) pane.hidden = true;
   }
   pane.onpointerdown = e => {
-    if (!e.isPrimary || e.button!==0 || latch || b.disabled) return;
+    if (!e.isPrimary || e.button!==0 || latch || b.disabled || !root.classList.contains('door-ready')) return;
     latch={id:e.pointerId,x:e.clientX,y:e.clientY};
     pane.setPointerCapture(e.pointerId);pane.classList.add('pressed');
   };
@@ -236,8 +241,12 @@ html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([
     const failed = b.dataset.s === 'fail';
     link.textContent = covered || failed ? '3D 없이 가게와 병 둘러보기 ↗' : '가볍게 보기';
     if (root.classList.contains('no-3d')) {
-      link.className = 'cta';
-      link.textContent = covered ? '가볍게 이어 보기' : '가볍게 들어가기';
+      link.className = covered ? 'cta' : 'door-key';
+      if (!covered) {
+        u.searchParams.set('scene','entry');
+        link.href=u.href;
+      }
+      link.textContent = covered ? '가볍게 이어 보기' : '문 열고 들어가기';
       if (covered) veil.insertBefore(link,veil.querySelector('button'));
       else b.before(link);
       return;
@@ -317,7 +326,7 @@ html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([
       clearTimeout(showLight); clearTimeout(late); removeEventListener('error', fail); removeEventListener('unhandledrejection', fail);
       clearTimeout(checkCode); finishRetry();
       go = enter; $('still')?.classList.add('off'); if (!latch) pane.hidden = true;
-      if (b.dataset.s === 'held') { b.disabled = true; setTimeout(go, 700); }       // 눌러 두셨으면 불이 켜지는 걸 보고 저절로
+      if (b.dataset.s === 'held') { b.disabled = true; setTimeout(go, 240); }       // 눌러 두셨으면 불이 켜지는 걸 보고 저절로
       else set('ready');
       if (offered) offer();
     },
@@ -335,10 +344,11 @@ html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([
   if (root.classList.contains('k')) moriDoor.veil(/[?&](k|pick|back)=/.exec(location.search)[1]);
   b.onclick = () => {
     const s = b.dataset.s;
+    if (s!=='fail' && !root.classList.contains('door-ready')) return;
     if (s === 'fail') location.reload(); else if (s === 'wait') set('held'); else if (s === 'ready') { b.disabled = true; go(); }
   };
   veil.querySelector('button').onclick = () => location.reload();
-  addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat && e.target === document.body && !hero.hidden) (root.classList.contains('no-3d') ? link : b).click(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat && e.target === document.body && !hero.hidden && root.classList.contains('door-ready')) (root.classList.contains('no-3d') ? link : b).click(); });
   addEventListener('error', fail); addEventListener('unhandledrejection', fail);
   for (const t of ['click', 'keydown']) addEventListener(t, () => { if (!root.classList.contains('no-3d')) moriBgm.start(); }, true);   // 첫 누름에서 브금. 이미 틀었으면 그대로
   const showMute = () => { mute.textContent = moriBgm.muted ? '소리 켜기' : '소리 끄기'; mute.dataset.label = mute.textContent; mute.setAttribute('aria-pressed', moriBgm.muted); };

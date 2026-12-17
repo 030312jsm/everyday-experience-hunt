@@ -635,8 +635,7 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
     return {w:r.width, h:r.height, x:r.x+r.width*.459, y:r.y+r.height*.544,
             dx,dy,s:m.a,tx:m.e,ty:m.f};
   }
-  // 2026-12-17 정면에 도착하면 확대용 원본 자체를 선반에 세운다. 유리, 마개와 종이를
-  // 바꾸지 않고 같은 요소의 화면 위치만 갱신한다. 아직 원본이 안 왔을 때만 입체 모형이 남는다.
+  // 입체 병을 들어 올리는 높이에 맞춰 같은 원본을 포갠다. 사진 모드에서는 처음부터 원본이 보인다.
   let displayed=0;
   function showOnShelf(p) {
     const n=p ? ORDER.indexOf(p.k)+1 : 0;
@@ -671,7 +670,9 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
     const y=mix(p.y,z.y,setDown)-dy*Math.cos(angle)-dx*Math.sin(angle)+
       Math.sin(setDown*Math.PI)*Math.min(10,z.h*.02);
     holder.style.transform='translate3d('+x+'px,'+y+'px,0) rotate('+angle+'rad) scale('+(across*z.s)+','+(scale*z.s)+')';
-    holder.style.opacity='1';
+    holder.style.opacity=String(p.detail ?? 1);
+    holder.style.setProperty('--pin-x',((p.pinX||0)*74.2).toFixed(3)+'cqw');
+    holder.style.setProperty('--pin-y',((p.pinY||0)*125.1).toFixed(3)+'cqw');
     holder.style.setProperty('--swing',(p.swing||0).toFixed(4)+'rad');
     holder.style.setProperty('--ground',E(u,.745,.983).toFixed(4));
     if(aisle?.photo)holder.style.setProperty('--heel',(1-E(u,.015,.232)).toFixed(4));
@@ -685,6 +686,7 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
     aisle.release(back);aisle=null;
     browsing=false;fit=null;displayed=0;
     holder.style.removeProperty('opacity');holder.style.removeProperty('transform');
+    holder.style.removeProperty('--pin-x');holder.style.removeProperty('--pin-y');
     holder.style.removeProperty('--ground');holder.style.removeProperty('--swing');holder.style.removeProperty('--heel');bg.style.removeProperty('opacity');
     root.style.removeProperty('--shade');root.style.removeProperty('--lean');
     root.classList.remove('at-rack','in-aisle','in-reach','within','walking','leaving-list','returning');
