@@ -165,39 +165,10 @@ body #caption.letter .stitch{display:block;color:#945421;fill:none;stroke:curren
   body #letter .paper,body #caption.letter #message{mask-image:none;clip-path:none;border:1px solid}
 }
 
-/* 2026-12-17 3D 입구와 사진 보기에서 같은 가게에서 찍은 점등 전후를 포갠다. 위쪽 간판부터 창까지 켠다. */
-#gate{display:none;pointer-events:none}
-@media(prefers-reduced-motion:no-preference){
- :is(main[data-room=hero],#still) #gate{
-  display:block;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
-  width:max(100%,355.5556dvh);aspect-ratio:3200/900;--band:28%;--night:url(img/light/gate-before.webp)
- }
- #gate::before,#gate::after{
-  content:"";position:absolute;inset:0;background:var(--night) center/cover;
-  -webkit-mask:linear-gradient(90deg,transparent 48.5%,#000 51.5%) no-repeat 100% 0/200% 100%;
-  mask:linear-gradient(90deg,transparent 48.5%,#000 51.5%) no-repeat 100% 0/200% 100%;
-  animation:gate-open 1.66s var(--start,0ms) linear both;clip-path:inset(0 0 calc(100% - var(--band)))
- }
- #gate::after{animation-delay:calc(var(--start,0ms) + .81s);clip-path:inset(var(--band) 0 0)}
- @keyframes gate-open{
-  0%,23%{mask-position:100% 0}
-  34%{mask-position:65% 0}
-  79%{mask-position:37% 0}
-  100%{mask-position:0 0;opacity:0}
-  91%{opacity:1}
- }
-}
-@media(max-aspect-ratio:799/1000),(aspect-ratio < 4/5){
- :is(main[data-room=hero],#still) #gate{width:max(100%,79.88889dvh);aspect-ratio:719/900;--band:38%;--night:url(img/light/gate-before_tall.webp)}
-}
-
-#still:has(#gate){background-image:var(--gate-lit);overflow:hidden}
 /* 로고만 선명하게 남겨 두고 그 뒤의 가림막을 걷는다. */
 html.mori-opening:not(.mori-travel)::before{
   content:"";position:fixed;inset:0;z-index:120;background:#100c0a;
 }
-html.mori-opening:not(.mori-travel) #gate::before,
-html.mori-opening:not(.mori-travel) #gate::after{animation-play-state:paused}
 html.mori-opening :is(#bar,.hero-copy,#caption,#firstDoor){opacity:0;pointer-events:none}
 #mori-intro{
   position:fixed;inset:0;display:grid;place-items:center;z-index:121;overflow:hidden;isolation:isolate;
@@ -212,7 +183,16 @@ html.mori-opening :is(#bar,.hero-copy,#caption,#firstDoor){opacity:0;pointer-eve
   background:radial-gradient(ellipse 30% 48% at 50% 50%,#a3662821,transparent),
     radial-gradient(ellipse 44% 9% at 50% 55%,#e99c3b0c,transparent);
 }
-#mori-intro.drawing .dawn{animation:mori-warm 2.85s ease-in-out both}
+#mori-intro.drawing .dawn{animation:mori-warm 1.9s ease-in-out infinite alternate}
+/* 첫 셰이더가 오래 걸려도 별도의 가로 빛줄기 대신 로고의 온도만 잔잔히 바뀐다. */
+#mori-intro.drawing:not(.arriving) .seal{animation:mori-rest 1.95s 1.74s ease-in-out infinite alternate}
+@keyframes mori-rest{from{opacity:1}to{opacity:.82}}
+html.preparing-store:not(.mori-opening)::after{
+  content:"";position:fixed;inset:0;margin:auto;width:27px;height:34px;
+  mask:var(--arch) center/contain no-repeat;background:var(--amber);
+  animation:mori-warm 1.3s ease-in-out infinite alternate;pointer-events:none
+}
+@media(prefers-reduced-motion:reduce){html.preparing-store::after{animation:none!important}}
 #mori-intro .seal{display:flex;align-items:center;visibility:hidden;color:var(--amber);will-change:transform}
 #mori-intro.drawing .seal{visibility:visible}
 #mori-intro svg{display:block;overflow:visible;flex:none}
@@ -233,7 +213,7 @@ html.mori-opening :is(#bar,.hero-copy,#caption,#firstDoor){opacity:0;pointer-eve
 }
 #mori-intro:not(.drawing) .seal *,#mori-intro:not(.drawing) .word::after{animation-play-state:paused}
 @keyframes mori-draw{from{stroke-dashoffset:1;stroke:#fff1be}to{stroke-dashoffset:0;stroke:var(--amber)}}
-@keyframes mori-warm{0%,100%{opacity:0}42%,63%{opacity:1}}
+@keyframes mori-warm{from{opacity:.28}to{opacity:1}}
 @keyframes mori-spark{
   0%{opacity:0;transform:translateY(17px)}
   43%{opacity:1;transform:translateY(0)}

@@ -8,8 +8,16 @@ const letters={value:new Float32Array([1,1,1,1,1])};
 const levels=Array(8).fill(1);
 const loads=levels.map(()=>[]);
 const {smoothstep:ramp,lerp}=THREE.MathUtils;
-let armed=false, start=null;
-export function openShop() { armed=true; }
+const letterOn=[.634,.655,.625,.649,.668];
+let armed=false, elapsed=0, moveLogo, signalReady;
+export function openShop() {
+  armed=true;
+  // 렌더러 준비와 실제 전원 투입을 분리해 느린 기기에서도 처음부터 켜진 장면이 나오지 않는다.
+  return move => new Promise(resolve => {
+    moveLogo=move;
+    signalReady=resolve;
+  });
+}
 // 광원과 같은 색을 돌려 쓰는 재질이 있으므로 원래 색을 보존해 둔다.
 export function connect(id,target,key='intensity',rest=0) {
   const power=target[key];
@@ -28,15 +36,15 @@ export function bindLights(shader) {
   shader.uniforms.uShopLights=room;
   shader.fragmentShader='uniform vec4 uFrontLights, uShopLights;\n'+shader.fragmentShader;
 }
-// 2026-12-17 첫 프레임이 그려질 때부터 잰다. 문을 바로 밀면 거리와 문 각도가 나머지 점등을 이끈다.
-// 감속, 빠른 입장, 옆을 둘러보고 돌아올 때에도 이미 켠 등은 꺼지지 않는다.
-export function switchOn(z,door,quiet) {
+// 프레임이 멎은 동안 전원을 전부 켜 버리지 않는다. 화면을 가렸다 돌아와도 본 장면을 이어간다.
+export function switchOn(z,door,quiet,dt) {
   if (!armed) return;
-  const now=performance.now();
-  const first=start===null;
-  // 첫 방문에는 로고 뒤에서 시작한 간판과 창가의 점등 시간을 이어받는다.
-  if(first) start=window.moriDoor?.lightStart ?? now;
-  const t=quiet ? 10 : (now-start)*.001;
+  const first=elapsed===0;
+  if (signalReady && !document.hidden) {
+    elapsed=quiet ? 10 : elapsed+Math.min(.065,dt);
+    moveLogo?.(elapsed);
+  }
+  const t=quiet ? 10 : elapsed;
   const step=quiet ? 1 : ramp(13.1-z,0,3.45);
   const push=ramp(door,0,1.13);
   const path=quiet ? 0:z;
@@ -47,24 +55,23 @@ export function switchOn(z,door,quiet) {
     for(const apply of loads[id])apply(v);
   };
   const {sign,linen,tea,entry,wall,near,far,shelf}=circuit;
-  // 손님이 문을 일찍 열어도 글자가 화면 위로 나가기 전에 점까지 켠다.
-  const panel=Math.max(t,.35+step*2.38);
-  for (let i=0;i<5;i++) {
-    const delay=.514+.153*i;
-    letters.value[i]=ramp(panel,delay,delay+(i===4 ? .185 : .238));
-  }
-  set(sign,Math.max(ramp(t,.965,1.622),ramp(step,.324,.81)));
-  set(linen,Math.max(ramp(t,1.303,1.974),ramp(step,.18,.73)));
-  set(tea,Math.max(ramp(t,1.698,2.384),ramp(step,.43,.98)));
-  // 문이 살짝 열렸다 닫히면 문턱까지 새던 빛만 걷힌다. 불을 켠 실내는 그대로 둔다.
-  set(entry,quiet?1:lerp(Math.max(.41*ramp(t,1.984,2.606),.54*step),1,push));
+  // 글자들은 같은 전원으로 들어오고, 금속 간판을 비추는 등은 조금 더 늦게 오른다.
+  for (let i=0;i<5;i++) letters.value[i]=ramp(t,letterOn[i],letterOn[i]+.292);
+  set(sign,Math.max(ramp(t,.81,1.417),ramp(step,.324,.81)));
+  set(tea,Math.max(ramp(t,1.24,1.832),ramp(step,.43,.98)));
+  set(linen,Math.max(ramp(t,1.755,2.347),ramp(step,.18,.73)));
+  // 손잡이를 밀면 문틈으로 비치는 빛이 넓어진다.
+  set(entry,quiet?1:lerp(Math.max(.41*ramp(t,1.917,2.545),.54*step),1,push));
   set(near,ramp(5.61-path,0,.93));
   set(far,ramp(5.06-path,0,.88));
   set(wall,ramp(4.41-path,0,.78));
   set(shelf,ramp(4.42-path,0,1.06));
   street.value.fromArray(levels);
   room.value.fromArray(levels,4);
-  if (path<=3.36) armed=false;
+  if (signalReady && t>=2.545) {
+    signalReady(); signalReady=null; moveLogo=null;
+  }
+  if (z<=3.36 && !signalReady) armed=false;
 }
 export const power=id=>levels[id];
 

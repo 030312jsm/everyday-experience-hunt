@@ -160,7 +160,7 @@ export async function finishSurfaces(shop) {
        outgoingLight=mix(outgoingLight,min(wall,vec3(.28,.222,.17))*pigment*.795+.22*spec,.48*smoothstep(.6,.98,faceN.z));
        vec2 reach=(pt.xy-vec2(2.01,1.528))*vec2(1.17,1.23);
        outgoingLight+=vec3(.152,.079,.034)*exp(-dot(reach,reach))*(1.-smoothstep(1.8,2.33,pt.y));
-       outgoingLight*=.247+.753*uFrontLights.z;
+       outgoingLight*=.121+.879*uFrontLights.z;
     `,
     'Workroom': `
        vec3 bounce=`+lit('alcove')+`;
@@ -170,7 +170,8 @@ export async function finishSurfaces(shop) {
        float cupboard=1.-.43*smoothstep(2.1,2.36,pt.x)*(1.-smoothstep(1.57,2.02,pt.y));
        float notch=1.-.44*exp(-abs(pt.y-1.699)*7.)*(1.-smoothstep(2.16,2.38,pt.x));
        outgoingLight=mix(outgoingLight*vec3(.541,.598,.648),fieldBlue,.67*smoothstep(.6,.96,faceN.z))*openSky*1.089;
-       outgoingLight*=.301+.699*uFrontLights.z;
+       // 작업등이 꺼진 뒤에도 창밖의 푸른 빛은 남지만, 조리대 뒷벽은 선반 아래에서 어두워진다.
+       outgoingLight*=mix(.071+.043*openSky,1.,uFrontLights.z);
        vec2 throwXY=(pt.xy-vec2(2.164,1.913))*vec2(1.924,2.76);
        float spill=uFrontLights.z*exp(-dot(throwXY,throwXY))*(1.-.75*smoothstep(2.,2.34,pt.y));
        float mullion=1.-.41*exp(-29.*abs(pt.x-2.228))*(1.-smoothstep(1.46,2.13,pt.y));
@@ -180,7 +181,7 @@ export async function finishSurfaces(shop) {
        vec3 litOak=`+lit('cupboard')+`;
        float door=smoothstep(3.29,3.304,pt.z)*smoothstep(.6,.95,faceN.z);
        outgoingLight=mix(outgoingLight,pigment*litOak*1.14+spec*.18,.66*door);
-       outgoingLight*=.305+.695*uFrontLights.z;
+       outgoingLight*=.181+.819*uFrontLights.z;
     `,
     'Display stone': `
        vec3 shadow=`+lit('cupboard_top')+`;

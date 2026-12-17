@@ -27,6 +27,7 @@ const X = { lmI: 1.25, lmMats: [] };   // lmI: 구운 간접광 세기. 굽기 �
 const canvas = $('#gl');
 const mobile = matchMedia('(max-width: 760px)').matches;
 
+if (window.moriOpening) await moriOpening.emblem;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.25 : 1.5));   // 2026-12-03 렉 줄이기: 레티나(2배) 화면에서 1.75배로 그리면 후처리까지 화소가 너무 많음
 renderer.toneMapping = THREE.AgXToneMapping;             // ACES보다 채도·대비를 덜 과장해 사진에 가까움
@@ -37,9 +38,9 @@ renderer.shadowMap.autoUpdate = false;   // 2026-12-03 렉 줄이기: 장면이 
 // 2026-12-16 재질을 동시에 준비하지 못하는 환경에선 가벼운 입구도 첫 그리기 전에 먼저 연다.
 const serialShaders = !renderer.getContext().getExtension('KHR_parallel_shader_compile');
 if (serialShaders) window.moriDoor?.offer?.();
-// 2026-12-16 같은 작은 등을 10여 번 복제한 셰이더가 일부 브라우저에서 재질마다 오래 걸렸다.
+// 같은 작은 등을 10여 번 복제하면 첫 점등 전에 창틀과 유리 재질마다 컴파일 비용이 커진다.
 // 그림자 맵이 없는 점광원만 한 반복문으로 순서대로 계산한다. 방향등·그림자·병 재질은 그대로 쓴다.
-if (serialShaders) {
+{
   const chunk=THREE.ShaderChunk;
   const lit=chunk.lights_fragment_begin;
   const first=lit.indexOf('#if ( NUM_POINT_LIGHTS > 0 )');
@@ -59,7 +60,8 @@ if (serialShaders) {
     chunk.lights_fragment_begin=lit.slice(0,first)+loop+lit.slice(after);
   }
 }
-let shadowFrames = 90;
+// 광도 변화에는 그림자 지도를 재사용하고, 문짝이 회전할 때만 다시 그린다.
+let shadowFrames = 3;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x08070a);
@@ -1287,7 +1289,8 @@ let kind = 1;
 {
   // 2026-12-17 입구 로고가 보일 때 내려받은 모델은 여기서 한 번만 해석한다.
   const load = async (name) => {
-    const url = new URL('assets/models/' + name, import.meta.url);
+    const folder=name==='prop_pot.glb' ? 'assets/fab/' : 'assets/models/';
+    const url = new URL(folder + name, import.meta.url);
     const loader = new GLTFLoader();
     const data = await window.moriDoor?.models?.get(name);
     window.moriDoor?.models?.delete(name);
@@ -1295,6 +1298,7 @@ let kind = 1;
     g.scene.updateMatrixWorld(true);
     return g.scene;
   };
+  const planter=load('prop_pot.glb').catch(()=>null);
   const [shop, jarM, cont] = await Promise.all(['shop_lm.glb', 'jar.glb', 'contents.glb'].map(load));   // shop_lm.glb = shop.glb + 빛 굽기용 두 번째 UV(model/bake)
   const glowUp = (m) => { if (m.emissive && m.emissive.getHex()) m.emissiveIntensity = Math.max(m.emissiveIntensity, 2.2); };   // 블룸이 잡히도록 전구·문틈을 밝게
   window.moriDoor?.loading?.();
@@ -2072,9 +2076,9 @@ let kind = 1;
   }
   // 가게 앞 소품(Fab Quixel Megascans 실물 스캔): 문 옆 보도의 토분과 고사리
   {
-    const pot = await new GLTFLoader().loadAsync(new URL('assets/fab/prop_pot.glb', import.meta.url).href).catch(() => null);
+    const pot = await planter;
     const put = (g, x, z, size, ry, y = 0.12) => {                                                    // y 기본값은 연석 높이
-      if (!g) return; const o = g.scene.clone(true), b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), w = new THREE.Group();
+      if (!g) return; const o = g.clone(true), b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), w = new THREE.Group();
       o.position.set(-c.x, -b.min.y, -c.z); w.add(o); w.scale.setScalar(size / Math.max(s.x, s.y, s.z)); w.rotation.y = ry; w.position.set(x, y, z);
       w.traverse((m) => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.material.envMapIntensity = 0.06; } }); scene.add(w);
     };
@@ -2330,7 +2334,7 @@ const precompile = () => {
   }
 
   renderer.setRenderTarget(composer.readBuffer);        // 실제로 그리는 조건(후처리 버퍼)과 같게 맞춰 컴파일. 둘러 찍는 버퍼도 같은 조건
-  const done = renderer.compileAsync(serialShaders ? visibleShop : scene, camera, scene).catch(() => {});
+  const done = renderer.compileAsync(visibleShop, camera, scene).catch(() => {});
   renderer.setRenderTarget(null);
   return Promise.race([done, new Promise((r) => setTimeout(r, 20000))]);
 };
@@ -2955,7 +2959,7 @@ function update(dt) {
   lens.uniforms.uT.value = time;
   dust.uT.value = time; dust.uPx.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   // 2026-12-17 실제 등과 반사광이 함께 켜진다. 전기등은 깜박이지 않고, 다섯 번째 병이 돌아오면 약간 더 밝아진다.
-  switchOn(cam.p.z,door.rotation.y,settledSea);
+  switchOn(cam.p.z,door.rotation.y,settledSea,dt);
   const full = rest === 'back' && guests.length === 5 ? Math.min(...lit.slice(1)) : 0;
   pend.intensity = 3.7 * (.044+.956*power(circuit.near)) * (1 + full * .13);
   sconce.intensity = 1.21 * power(circuit.sign) * (1 + full * .14);
@@ -3104,6 +3108,7 @@ function welcomeDoor() {
         cam.t.lerpVectors(outside.t,grip,lean*.85);
       }
       const theta=hand ? .06 + .438*target*(1.47-.47*target) : 0;
+      if (Math.abs(theta-door.rotation.y)>.0001) shadowFrames=2;
       door.rotation.y += (theta-door.rotation.y)*(1-Math.exp(-dt*(hand?19:8.5)));
     } else if (!outside && amount < .003) {
       cancel(); doorGleam.value = 0; events.abort();
