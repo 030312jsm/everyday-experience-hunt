@@ -1266,8 +1266,9 @@ export function createJourney({ kinds, onPick, onExit, onCover, offer, primeBott
   function tellJar() {
     const s = SCENES[cur], m = memories[s.id], K = kinds[s.k];
     write(s, tagOf(s.id)); mark(cur); pull(0); hand.until = 0;
-    fill('', K.name, [],
-      btn('cta', '이 병 고르기', openJar), fromCounter===cur ? returnArrow() : btn('ghost', shelfOrigin ? '← 선반에 놓기' : visit.asked ? '← 마음 다시 고르기' : '← 처음 질문으로', () => go(0)));
+    const backLabel = shelfOrigin ? '← 선반에 놓기' : visit.asked ? '← 마음 다시 고르기' : '← 처음 질문으로';
+    const back = fromCounter===cur ? returnArrow() : btn(shelfOrigin ? 'ghost to-shelf' : 'ghost', backLabel, () => go(0));
+    fill('', K.name, [], btn('cta', '이 병 고르기', openJar), back);
     poem.replaceChildren(...m.poem.map((t) => el('span', '', t)));
     if (!reduce) changeSurface(s.id);
     root.classList.toggle('poem', cozy.has(s.id)); root.classList.toggle('tip', !warmed);
