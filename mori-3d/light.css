@@ -1,0 +1,231 @@
+/* 2026-12-16 무거운 3D 없이도 같은 종이와 편지, 같은 손님이 켠 불을 보여 줌. */
+/* 2026-12-17 풍경을 보는 동안 가게와 같은 스피커만 표시한다. */
+#bar .real{margin-left:auto}
+#bar #mute{margin-left:clamp(6px,1vw,16px)}
+#motion{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#motion[hidden],#filmAction[hidden],#aside[hidden],#visits[hidden],#gift[hidden]{display:none}
+#heading:focus{outline:none}
+#filmAction{display:flex;align-items:center;min-height:44px;font-size:15px;color:#fff2dc;border-bottom:1px solid #fbdfad8a}
+#filmAction:hover{color:var(--amber)}
+main[data-screen=feel]::after{background:linear-gradient(#08050991,transparent 25%,transparent 54%,#09040188 78%,#090401d6)}
+#caption.feel,#caption.returned{max-width:700px}
+.feel #heading{position:absolute;clip-path:inset(100%);overflow:hidden;margin:0;width:1px;height:1px}
+.feel #lines{font:400 clamp(19px,1.7vw,30px)/1.62 var(--serif);margin-top:8px;text-wrap:balance}
+main[data-screen=letter]::after{background:linear-gradient(130deg,#140c07a6,transparent 78%),linear-gradient(0deg,#07050695,transparent 63%)}
+#caption.letter{bottom:50%;transform:translateY(50%);width:min(84vw,420px)}
+.letter #section{margin-bottom:16px;color:#fff1dc;text-shadow:1px 1px 6px #090504}
+.letter #message{background:linear-gradient(105deg,#f5e8d0 8%,#f9ecd6 74%,#f2e1c7 100%);border-radius:2px;box-shadow:0 20px 52px #1107014a,0 2px 8px #15090444;
+ padding:clamp(25px,3.4vw,45px) clamp(24px,2.8vw,37px);color:#3a281b;text-shadow:none;animation:letterArrives .72s cubic-bezier(.21,.7,.26,1) both}
+@keyframes letterArrives{from{opacity:0;transform:translateY(12px) rotate(-1.2deg)}to{opacity:1;transform:none}}
+.letter #heading{font-size:clamp(20px,2.1vw,27px);font-weight:500;line-height:1.46;letter-spacing:-.04em;margin:0 0 24px}
+.letter #lines{font:400 clamp(15px,1.3vw,17px)/1.8 var(--serif);text-wrap:pretty}
+#gift{border-top:1px solid #82522656;margin-top:27px;padding-top:18px}
+#gift small{display:block;font:400 13px/1.7 var(--sans);color:#785630}
+#gift b{display:block;font:500 20px/1.6 var(--serif);color:#63380f;letter-spacing:-.02em}
+.returned #heading{font-size:clamp(28px,3vw,49px);max-width:19em;overflow-wrap:anywhere}
+#links .cta{max-width:100%;white-space:nowrap}
+@media(max-width:810px) and (orientation:portrait){
+ #caption.feel,#caption.returned{bottom:max(7dvh,24px + env(safe-area-inset-bottom))}
+ #caption.letter{left:50%;width:min(88vw,398px);bottom:47%;transform:translate(-50%,50%)}
+ .letter #heading{margin-bottom:20px}
+ .feel #lines{font-size:clamp(17px,5vw,22px)}
+ #filmAction{font-size:14px}
+}
+@media(max-width:375px){
+ #caption.letter{width:88vw}
+ .letter #heading{font-size:18px;margin-bottom:14px}
+ .letter #message{padding:22px}
+ .letter #lines{font-size:14px}
+ #gift{margin-top:17px;padding-top:12px}
+ #gift b{font-size:18px}
+ .letter #links .cta{font-size:14px;padding-inline:10px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #caption.feel,#caption.returned{bottom:5dvh}
+ #caption.letter{inset:60px var(--edge) 14px;width:auto;max-width:none;display:grid;grid-template-columns:minmax(260px,395px) 1fr;column-gap:5vw;align-items:center;transform:none}
+ .letter #message{padding:clamp(15px,4.5dvh,30px) 24px;grid-area:1/1/3/2;max-height:100%;overflow:auto}
+ .letter #section{grid-area:1/2;align-self:end;margin-bottom:12px}
+ .letter #links{grid-area:2/2;align-self:start;justify-self:start;margin:0;gap:4px 15px}
+ .letter #heading{margin:0 0 11px;font-size:18px}
+ .letter #lines{font-size:14px;line-height:1.56}
+ #gift{margin-top:12px;padding-top:9px}
+ #gift b{font-size:17px}
+ #filmAction{font-size:14px}
+ #caption.returned #heading{font-size:24px;max-width:100%}
+ #caption.feel #lines{font-size:18px}
+}
+@media(max-height:540px) and (max-width:660px) and (orientation:landscape){
+ #caption.letter{grid-template-columns:55% 1fr;column-gap:3vw}
+ .letter #message{padding:16px}
+ .letter #links .cta{font-size:13px;padding-inline:10px;gap:7px}
+ .letter #links .cta::after{content:none}
+ #pages{gap:0;right:6px}
+ #pages button{min-width:37px}
+}
+@media(prefers-reduced-motion:reduce){.letter #message{animation:none}}
+
+/* 2026-12-16 촉감 화면에서 넘어온 이름표의 사선과 구멍을 편지에도 남김. */
+#caption.letter #message{clip-path:polygon(11% 0,89% 0,100% 34px,100% 100%,0 100%,0 34px);
+ background:radial-gradient(circle at 50% 22px,#2c1a10 0 5px,#e2bc8d 5.5px 8px,transparent 9px),linear-gradient(158deg,#f5e0c0,#edd1a8 65%,#ddb583);
+ padding-top:44px;color:#3f2412;text-align:center}
+.letter #origin{font:400 14px/1.5 var(--sans);color:#705038}
+.letter #heading{font-size:clamp(18px,1.5vw,21px);letter-spacing:-.01em;margin-top:4px;color:#6b4125}
+.letter #lines{font-size:clamp(16px,1.37vw,20px);line-height:1.7;text-wrap:balance}
+.letter #gift b{font:500 clamp(18px,1.4vw,22px)/1.5 var(--serif);color:#3f2412}
+.letter #gift small{font-size:14px;color:#705038}
+#links .cta:hover{background:#f6e9d2}
+@media(hover:hover) and (pointer:fine){#links .cta:hover{background:#ffe8c8}}
+@media(max-width:375px){
+ .letter #heading{font-size:17px}
+ #caption.letter #message{padding:39px 18px 22px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #caption.letter #message{padding:32px 18px 12px;clip-path:polygon(9% 0,91% 0,100% 23px,100% 100%,0 100%,0 23px);background-position:0 -5px,0 0}
+ .letter #origin,.letter #gift small{font-size:12px}
+ .letter #lines{font-size:15px;line-height:1.5}
+ .letter #heading,.letter #gift b{font-size:16px}
+ .letter #heading{margin:0 0 8px}
+ .letter #gift{margin-top:8px;padding-top:6px}
+}
+@media(max-height:350px) and (orientation:landscape){
+ .letter #lines{font-size:14px}
+ .letter #heading{display:block;margin:1px 0 4px;line-height:1.31}
+ #caption.letter #message{padding:28px 14px 10px}
+ .letter #gift{margin-top:5px;padding-top:3px}
+ .letter #lines{margin-top:6px}
+}
+
+#caption :is(#heading,#lines){text-wrap:balance}
+#caption #heading{overflow-wrap:anywhere}
+#caption #heading:lang(ko){line-break:strict}
+#caption #heading.unspaced{word-break:normal}
+
+/* 2026-12-16 빈 상판 사진과 방문한 병이 어긋나지 않도록 여섯 자리를 손님이 다녀온 순서로 채움. */
+main[data-screen=returned]::after{
+ background:linear-gradient(180deg,#130d078c,transparent 24%,transparent 72%,#0b05044f),
+ radial-gradient(ellipse 79% 88% at 6% 81%,#0a0503fc,#100704e8 43%,#1709059e 60%,transparent 86%)}
+#visits{--size:clamp(46px,4.6vw,70px);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));
+ gap:0;width:min(100%,calc(8.25 * var(--size)));margin:23px 0 26px;align-items:start}
+#visits button{display:flex;flex-direction:column;align-items:center;gap:9px;min-width:0;min-height:44px;
+ font:400 clamp(15px,1.17vw,18px)/1.4 var(--serif);color:#f6e1c0;text-shadow:0 1px 5px #120d0a}
+#visits .vacant,#visits .little-scene{display:block;width:var(--size);max-width:86%;aspect-ratio:1/1;
+ justify-self:center;border-radius:50%;box-sizing:border-box}
+#visits .vacant{border:1px solid #d0a8796e;background:radial-gradient(ellipse farthest-side at 52% 110%,#46201055,#0d0604a6);
+ box-shadow:inset 0 3px 10px #0b0505b3,0 1px #ba895f35}
+#visits .little-scene{background-size:cover;background-position:50% 54%;position:relative;
+ border:1px solid #f1c98d;box-shadow:inset 0 3px 5px #1c07088a,inset 0 0 0 1px #f6c28263,0 0 11px #ffc26d52}
+#visits .little-scene::after{content:"";position:absolute;inset:0;border-radius:inherit;
+ background:radial-gradient(ellipse 51% 35% at 38% 14%,#fff5cc66,transparent 100%),linear-gradient(transparent 60%,#ffe6b224 93%,#ffdea651)}
+#visits button:is(:hover,:focus-visible,[aria-pressed=true]){color:#ffdf9e}
+#visits button:is(:hover,:focus-visible,[aria-pressed=true]) .little-scene{
+ outline:1px solid #ffdda0;outline-offset:3px;box-shadow:inset 0 2px 5px #59281177,0 0 16px #ffc372ab}
+#visits button[aria-pressed=true]{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+#visits button:focus-visible{outline:2px solid #fff4cd;outline-offset:5px}
+@media(max-aspect-ratio:1/1){
+ main[data-screen=returned] #photo{object-position:59% center}
+ main[data-screen=returned]::after{background:linear-gradient(#100403a3,transparent 23%,#1609031c 32%,#120705cc 56%,#0e0604ed 77%,#0d0604)}
+}
+@media(max-width:810px){
+ #visits{--size:clamp(34px,10.4vw,52px);margin:16px 0 21px}
+ #visits button{font-size:clamp(13px,3.6vw,16px);gap:8px}
+}
+@media(max-height:670px){
+ #visits{--size:clamp(33px,6dvh,46px);margin:12px 0 15px;width:min(100%,396px)}
+ #visits button{gap:6px;font-size:14px}
+ main[data-screen=returned]::after{background:linear-gradient(160deg,#150b0685,transparent 44%),linear-gradient(transparent 12%,#170a06dd 53%,#0c0603f7)}
+}
+@media(max-height:490px) and (orientation:landscape){
+ #caption.returned{inset:56px var(--edge) 13px;display:grid;grid-template-columns:55% minmax(0,1fr);
+ grid-template-rows:repeat(3,max-content);column-gap:4vw;align-content:center;max-width:970px}
+ .returned #section{align-self:end}
+ #visits{--size:clamp(31px,5.2vw,48px);width:100%;max-width:420px;grid-column:1;grid-row:2;margin:12px 0 13px}
+ #visits button{font-size:13px}
+ .returned #message{grid-column:1;grid-row:3}
+ #caption.returned #heading{font-size:clamp(19px,3.1vw,26px);margin:4px 0 9px}
+ #caption.returned #lines{font-size:clamp(13px,1.8vw,16px)}
+ .returned #links{grid-column:2;grid-row:1 / 4;align-self:center;align-items:flex-start;flex-direction:column;gap:3px;margin:0}
+ .returned #links .cta{min-height:44px}
+ .returned #links #aside{padding:0 6px}
+ main[data-screen=returned]::after{background:linear-gradient(100deg,#100703ed,#110702b8 56%,#10080566 92%)}
+}
+@media(max-height:340px) and (orientation:landscape){
+ #caption.returned{top:51px}
+ #visits{margin:7px 0 9px}
+ #caption.returned #heading{font-size:18px;margin-bottom:5px}
+}
+
+/* 원본 사진의 재료와 불빛이 보이는 공간을 넓힌다. 영상 재생 여부는 계속 표시한다. */
+#caption.shop :is(#section,#lines), main[data-screen=shop]:not([data-room=hero]) #heading,
+#caption.feel #lines, #caption.returned #lines, #caption.letter :is(#origin,#gift small,#section){
+ position:absolute;inset:0 auto auto 0;clip-path:inset(50%);overflow:hidden;white-space:nowrap;width:1px;height:1px;margin:0;padding:0;pointer-events:none}
+main[data-screen=shop]::after,main[data-screen=feel]::after{
+ background:radial-gradient(ellipse 72% 40% at 0 95%,#0b0604b8,#0b060443 61%,transparent),
+   linear-gradient(#0e080653,transparent 20%,transparent 72%,#0b06046e)}
+#caption.shop #heading{margin-top:0}
+#caption.feel #links{margin-top:15px}
+#caption.letter #gift b{display:block;margin:0 auto}
+@media(max-width:810px) and (orientation:portrait){
+ main[data-screen=shop]::after,main[data-screen=feel]::after{background:linear-gradient(#100a086a,transparent 21%,transparent 58%,#100804cc)}
+}
+
+.stitch{pointer-events:none;fill:none;stroke:currentColor;stroke-width:1.36;stroke-linecap:round;stroke-linejoin:round}
+#nametag .stitch{position:absolute;display:block;left:26%;bottom:calc(8 * var(--u));width:48%;height:calc(12 * var(--u));color:#814c26;
+  filter:drop-shadow(0 .6px .22px #fff5ed94)}
+#nametag .stitch path{stroke-dasharray:1 1}
+#nametag:not(.mid) b{padding-bottom:calc(20 * var(--u))}
+
+/* 선반 칸의 빛이 가리킨 병을 보여 준다. 키보드에서는 초점 위치도 남긴다. */
+.rack-choices{position:absolute;inset:0;pointer-events:none;display:none}
+#store[data-at=hall]:not([inert]) .rack-choices.ready{display:block}
+.rack-jar{display:block;position:absolute;left:0;top:0;appearance:none;padding:0;margin:0;
+  pointer-events:auto;touch-action:none;cursor:pointer;min-width:0;min-height:0;
+  background:none;border:0;border-radius:3px;-webkit-tap-highlight-color:transparent;outline:none}
+.rack-jar[hidden]{display:none}
+.rack-jar:focus-visible{outline:1.5px solid #ffebc1;outline-offset:-2px;box-shadow:0 0 0 2px #48270d,inset 0 0 8px #51331075}
+@media(forced-colors:active){.rack-jar:focus-visible{outline:3px solid Highlight}}
+
+/* 경량 보기에서도 실제로 보이는 손잡이와 병이 터치 영역이다. */
+#photo{user-select:none;-webkit-user-drag:none}
+main[data-screen=shop] #caption.shop{pointer-events:none}
+main[data-screen=shop] #links>*{pointer-events:auto}
+main[data-screen=shop][data-room=near]:not([inert]):has(#photo[data-stage=near]:not(.dim)) .rack-choices.ready{display:block}
+main #photoAction{
+  display:none;position:absolute;touch-action:none;cursor:pointer;
+  padding:0;margin:0;border:0;outline:none;-webkit-tap-highlight-color:transparent;
+  background:radial-gradient(ellipse 21% 46% at var(--hx) var(--hy),#ffd29aab,transparent 100%);
+  mix-blend-mode:screen;opacity:.03;transition:opacity .24s
+}
+main[data-screen=shop]:not([inert]) #photoAction:not([hidden]){display:block}
+main[data-room=hall] #photoAction{
+  background:radial-gradient(ellipse 56% 44% at var(--hx) var(--hy),#f0b6756b,transparent)}
+main #photoAction.held{opacity:.98}
+@media(hover:hover){main #photoAction:hover{opacity:.8}}
+main .rack-jar{
+  background:radial-gradient(ellipse at center,#fff2c3ad,#e5a66b57 39%,transparent 72%);
+  opacity:0;mix-blend-mode:screen;transition:opacity .24s}
+main .rack-jar:is(.shining,:focus-visible){opacity:.94;transition-duration:.097s}
+main #pages{gap:0}
+main #pages button{font-size:0;min-width:44px}
+main #pages button::after{bottom:auto;top:50%;height:1px;width:22px;opacity:.64;transition:width .31s}
+main #pages button[aria-current=true]::after{height:2px;width:34px}
+@media(prefers-reduced-motion:reduce){main #pages button::after,main #photoAction,main .rack-jar{transition:none}}
+@media(max-width:670px) and (orientation:landscape){main #pages button{min-width:37px}}
+@media(forced-colors:active){main #pages button{font-size:15px}}
+
+/* 2026-12-16 문을 지나는 두 장면에는 단추가 번갈아 켜지지 않게 한다. */
+main.walking-in #caption{opacity:0;visibility:hidden;pointer-events:none}
+main.walking-in #photo:not(.dim){transform:scale(1.045);transition:opacity .28s ease,transform 1.32s ease-out}
+@media(prefers-reduced-motion:reduce){main.walking-in #photo:not(.dim){transform:none}}
+
+/* 같은 방문에서 이미 직접 읽어 둔 병만 다시 펼친다. */
+#caption.returned .visit-recall{
+  width:44px;height:44px;border-radius:50%;padding:0;vertical-align:middle;
+  display:inline-grid;place-items:center;color:#fbdfae;cursor:pointer;
+  background:#ffdfad10;border:none;margin:-6px 0 -6px 5px;
+}
+#caption.returned .visit-recall::before{
+  content:"";background:currentColor;width:23px;height:16px;
+  mask:var(--arrow) center/contain no-repeat;
+  -webkit-mask:var(--arrow) center/contain no-repeat
+}
+#caption.returned .visit-recall:is(:hover,:focus-visible){background:#ffdfad26;color:#fff0da}
