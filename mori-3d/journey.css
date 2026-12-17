@@ -369,11 +369,11 @@ html.mori-handoff #bar nav{display:none}
 #journey:is([data-mode=cork],[data-mode=enter]) .jacts{margin-top:0}
 #journey[data-mode=jar] .jacts{margin-top:24px}
 /* 2026-12-17 선반에서 꺼낸 병만 선택 버튼 바로 아래에 돌려놓는 동작을 둔다. */
-#journey[data-mode=jar] .jacts:has(.to-shelf){
+#journey[data-mode=jar] .jacts:has(.to-shelf,.to-heart){
   width:fit-content;flex-flow:column nowrap;align-items:center;row-gap:4px
 }
 @media(max-width:900px) and (orientation:portrait){
-  #journey[data-mode=jar] .jacts:has(.to-shelf){margin-inline:auto}
+  #journey[data-mode=jar] .jacts:has(.to-shelf,.to-heart){margin-inline:auto}
 }
 #journey[data-mode=mood]{--cw:min(39vw,522px)}
 #journey[data-mode=mood] .jjar{filter:brightness(.86)}
@@ -808,3 +808,64 @@ body.journey #journey.ask-room.nogl ~ main #photo{visibility:visible;opacity:1}
 #journey .jstill{position:absolute;inset:0;isolation:isolate;z-index:-2;overflow:hidden;pointer-events:none;background:#2f1b11 url(img/light/near.jpg) center/cover;transition:scale .23s,translate .15s}
 #journey .jstill img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #journey.in-aisle .jstill:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 47%,transparent 20%,#1f0d0765 93%)}
+
+/* 2026-12-17 원목 원탁이 열리면 같은 장면 안에서 질문을 띄운다. 첫 겹은 손 가까이, 글은 비어 있는 쪽에. */
+#store[data-at=hall].near-counter{cursor:pointer}
+#journey.on.unfold{background:transparent;transition:none;touch-action:none}
+#journey.unfold::before{opacity:0;transition:none}
+#journey.unfold .jbg{z-index:-2}
+#journey.unfold:not(.unfold-floor,.unfold-back) :is(.jjar,.jhit,.jbg,.jr,.jroom){visibility:hidden;pointer-events:none}
+#journey.unfold :is(.jjar,.jr,.jhit,.jpaper){pointer-events:none}
+#journey.unfold .jsrc{visibility:hidden}
+#journey.unfold .jc{filter:drop-shadow(0 2px 10px #16070438);transition:opacity .72s,translate .83s cubic-bezier(.17,.72,.29,1)}
+#journey.unfold .jc.out{opacity:0;translate:0 7px;transition:opacity .19s,translate .19s}
+#journey.unfold[data-mode=mood]{--cw:clamp(312px,32.5vw,610px)}
+#journey.unfold[data-mode=mood] .jmood>button{padding-inline:3px 10px}
+#journey.unfold .jmood>button:is(:focus-visible,.picked){background:linear-gradient(90deg,#ffd69812,transparent);padding-left:13px}
+#journey.unfold.unfold-floor .jbg i.on{transition:none}
+#journey.unfold.unfold-floor .jbottle.on{transition:opacity .7s,transform .91s cubic-bezier(.2,.66,.19,1)}
+#journey.unfold.unfold-floor[data-mode=mood] .jc{pointer-events:none}
+@media(hover:hover){
+  #journey.unfold[data-mode=mood] .jmood>button:hover{padding-left:13px;background:linear-gradient(90deg,#ffd69812,transparent)}
+}
+@media(orientation:portrait) and (max-width:900px){
+  #journey.unfold.on[data-mode=mood] .jc{top:auto;bottom:max(3.9dvh,env(safe-area-inset-bottom));transform:none;width:auto;left:7vw;right:7vw}
+  #journey.unfold.on[data-mode=mood] .jmood>button{min-height:clamp(41px,7.44dvh,76px);padding-block:1px}
+  #journey.unfold.on[data-mode=mood] .jc h2{margin-bottom:1.8dvh}
+  #journey.unfold.on[data-mode=mood] .jacts{gap:.8dvh 17px}
+}
+@media(orientation:landscape) and (max-height:600px){
+  #journey.unfold.on[data-mode=mood] .jc{display:block;left:5vw;top:calc(50dvh + 18px);width:39vw;transform:translateY(-50%)}
+  #journey.unfold.on[data-mode=mood] .jc h2{margin:0 0 1.5dvh;font-size:clamp(16px,5.37dvh,29px)}
+  #journey.unfold.on[data-mode=mood] .jacts{display:flex;gap:1.3dvh 12px}
+  #journey.unfold.on[data-mode=mood] .jmood>button{min-height:clamp(28px,11.12dvh,61px);padding-block:0}
+  #journey.unfold.on[data-mode=mood] .ghost{min-height:30px;margin:0}
+}
+@media(prefers-reduced-motion:reduce){
+  #journey.unfold .jc,#journey.unfold .jbottle{transition:none!important}
+}
+
+
+/* 2026-12-17 유리 바닥이 능선에 닿은 뒤에만 그림자를 온전히 받는다. */
+#journey.on.unfold.unfold-floor :is(.jjar,.jbottle.on){transition:none}
+#journey.on.unfold.unfold-floor .jjar{opacity:var(--arrive,0);filter:none}
+#journey.on.unfold.unfold-floor .jbottle.on{
+  transform-origin:46% 94%;
+  transform:translateY(calc(var(--arrival-y,0)*var(--source-w))) scale(calc(.933 + .067*var(--arrive,0))) rotate(calc(var(--px,0)*.38deg));
+  filter:brightness(calc(.49 + .51*var(--arrive,0)))
+}
+#journey.on.unfold.unfold-floor::before{opacity:var(--reveal-room,0)}
+#journey.on.unfold.unfold-floor .jbottle.on::before,#journey.on.unfold.unfold-floor .jbottle.on::after{opacity:var(--arrive,0)}
+
+
+/* 2026-12-17 가벼운 보기에서는 원본의 같은 조형을 정지 상태로 제공한다. */
+#journey.on.in-aisle.ask-room.paper-gate::before{
+  background:#100707 url("img/journey/gate.webp") calc(69vw - min(47vw, 88dvh)) 52%/min(83vw,154dvh) auto no-repeat;
+  transition:opacity .42s
+}
+@media(orientation:portrait) and (max-width:900px){
+  #journey.on.in-aisle.ask-room.paper-gate::before{
+    background-position:calc(50vw - 58vw) max(6.6dvh,40px);
+    background-size:102vw auto
+  }
+}

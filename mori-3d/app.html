@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="assets/vendor/fonts.css">
 <link rel="modulepreload" href="assets/vendor/three/three.module.min.js">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="journey.css"><!-- 2026-12-04 홀 다음 공간 여정(journey.js) -->
+<link rel="stylesheet" href="journey.css?v=fold17e"><!-- 2026-12-04 홀 다음 공간 여정(journey.js) -->
 <link rel="stylesheet" href="interface.css"><!-- 2026-12-12 가게와 촉감 화면의 공통 디자인 -->
 <!-- 주소에 촉감이 있으면(?k= 촉감 화면, ?pick= 그 병 앞, ?back= 돌아온 가게) 첫 화면을 건너뜀: 준비될 때까지 어둡게 덮고 가운데에 조용한 한 줄을 둠.
      html.k면 덮개가 있고 html.in이면 걷힘. 촉감 화면에서는 style.css가 꺼지므로 모양을 여기에 적음 -->
@@ -91,7 +91,7 @@ html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([
 @media(prefers-reduced-motion:reduce){#veil p,#enter::after{animation:none!important}}
 </style>
 <script>if (/[?&](k|pick|back)=(cloud|wave|moss|blanket|pool)/.test(location.search)) document.documentElement.className = 'k';</script>   <!-- 2026-12-03 이불·달그늘이 빠져 있어 그 병으로 바꾸면 첫 화면이 보였음 -->
-<script src="opening.js" data-store></script>
+<script src="opening.js?v=fold17e" data-store></script>
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -380,7 +380,7 @@ html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([
       }
       moriDoor.models=models;
     }
-    import('./site.js').catch(moriDoor.moduleFailed);
+    import('./site.js?v=fold17e').catch(moriDoor.moduleFailed);
   }
   else moriDoor.basic(software);
 </script>

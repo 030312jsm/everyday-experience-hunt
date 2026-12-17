@@ -1,6 +1,6 @@
 // 2026-12-16 교실에서 3D를 끄더라도 같은 병, 이름표, 편지와 방문 순서를 함께 씀.
 // 풍경은 직접 녹화한 장면이라고 분명히 밝힘. 움직임을 줄인 손님은 요청할 때만 재생함.
-import { createJourney, SCENES, createShelf } from './journey.js';
+import { createJourney, SCENES, createShelf } from './journey.js?v=fold17e';
 import { memories, visit, letterOf, markOpened, placedName } from './memory.js';
 import { nametag, stitch } from './nametag.js';
 const $=id=>document.getElementById(id);

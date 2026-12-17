@@ -12,7 +12,7 @@
     return;
   }
 
-  const hold = 1850, glide = 1850;
+  const hold = 1030, glide = 1210;
   let drawn, enterScene, moving, cover, timer;
   const emblem = new Promise(resolve => { drawn = resolve; });
   const scene = new Promise(resolve => { enterScene = resolve; });
@@ -116,8 +116,9 @@
     const lift = Math.min(28,innerHeight*.038);
     root.classList.add('mori-travel');
     cover.classList.add('drawing');
-    // 아치가 그려지는 동안은 네트워크로 모형을 받고, 마지막 획부터 무거운 셰이더 준비를 시작한다.
-    setTimeout(drawn,1280);
+    // 아치를 그리는 동안 모형과 조명을 함께 준비해 중앙에 머무르는 시간을 줄인다.
+    for (const a of seal.getAnimations({subtree:true})) a.playbackRate=1.78;
+    setTimeout(drawn,180);
     const w=innerWidth,h=innerHeight;
     window.addEventListener('resize',() => {
       if (Math.abs(innerWidth-w)>2 || Math.abs(innerHeight-h)>24) skip();
