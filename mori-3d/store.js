@@ -1285,7 +1285,16 @@ let kind = 1;
 // ---------- Astra가 Blender로 만든 모델(model/ASTRA_BRIEF.md)로 가게·병·내용물을 바꿔 끼움 ----------
 // 빛, 간판 글씨, 포스터, 선반 뒤 불빛, 홈 표면, 꼬리표는 위의 코드 것을 그대로 씀. 구름 내용물은 코드 덩이가 더 나아서 유지
 {
-  const load = (f) => new GLTFLoader().loadAsync(new URL(`assets/models/${f}`, import.meta.url).href).then((g) => { g.scene.updateMatrixWorld(true); return g.scene; });
+  // 2026-12-17 입구 로고가 보일 때 내려받은 모델은 여기서 한 번만 해석한다.
+  const load = async (name) => {
+    const url = new URL('assets/models/' + name, import.meta.url);
+    const loader = new GLTFLoader();
+    const data = await window.moriDoor?.models?.get(name);
+    window.moriDoor?.models?.delete(name);
+    const g = data ? await loader.parseAsync(data, new URL('.', url).href) : await loader.loadAsync(url.href);
+    g.scene.updateMatrixWorld(true);
+    return g.scene;
+  };
   const [shop, jarM, cont] = await Promise.all(['shop_lm.glb', 'jar.glb', 'contents.glb'].map(load));   // shop_lm.glb = shop.glb + 빛 굽기용 두 번째 UV(model/bake)
   const glowUp = (m) => { if (m.emissive && m.emissive.getHex()) m.emissiveIntensity = Math.max(m.emissiveIntensity, 2.2); };   // 블룸이 잡히도록 전구·문틈을 밝게
   window.moriDoor?.loading?.();

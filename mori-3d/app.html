@@ -363,14 +363,16 @@ html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([
   if (gl && (!software || force)) {
     // 2026-12-17 로고가 움직일 때는 파일만 받고, 프레임을 막는 3D 초기화는 로고가 도착한 뒤에 시작한다.
     if (window.moriOpening) {
-      const preload = (href,rel,as) => {
-        const link = document.createElement('link');
-        link.rel=rel; link.href=href;
-        if (as) { link.as=as; link.crossOrigin='anonymous'; }
-        document.head.append(link);
-      };
-      preload('site.js','modulepreload');
-      for (const id of ['shop_lm','jar','contents']) preload('assets/models/'+id+'.glb','preload','fetch');
+      const site=document.createElement('link');
+      site.rel='modulepreload'; site.href='site.js';
+      document.head.append(site);
+      // WebKit에서도 모델을 두 번 받지 않게 응답을 직접 넘긴다. 실패 시에는 기본 로더에서 다시 시도한다.
+      const models = new Map();
+      for (const name of ['shop_lm.glb','jar.glb','contents.glb']) {
+        const data=fetch('assets/models/'+name).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+        models.set(name,data);
+      }
+      moriDoor.models=models;
       await window.moriOpening;
     }
     import('./site.js').catch(moriDoor.moduleFailed);
