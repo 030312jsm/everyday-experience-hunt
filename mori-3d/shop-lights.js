@@ -34,7 +34,8 @@ export function switchOn(z,door,quiet) {
   if (!armed) return;
   const now=performance.now();
   const first=start===null;
-  if(first) start=now;
+  // 첫 방문에는 로고 뒤에서 시작한 간판과 창가의 점등 시간을 이어받는다.
+  if(first) start=window.moriDoor?.lightStart ?? now;
   const t=quiet ? 10 : (now-start)*.001;
   const step=quiet ? 1 : ramp(13.1-z,0,3.45);
   const push=ramp(door,0,1.13);

@@ -607,7 +607,7 @@ html.mori-handoff #bar nav{display:none}
 /* 2026-12-17 같은 렌더를 처음부터 유리에 맞춘다. 바닥은 진열장, 종이는 매듭을 따라 움직인다. */
 #journey.in-aisle>.jjar .jbottle{transition:none}
 #journey.in-aisle>.jjar .jbottle.on{transform:none}
-#journey.in-aisle>.jjar .jpaper{transform:rotate(calc(4deg + var(--swing,0rad)))}
+#journey.in-aisle>.jjar .jpaper{transform:translate(var(--pin-x,0px),var(--pin-y,0px)) rotate(calc(4deg + var(--swing,0rad)))}
 #journey.in-aisle>.jjar::before,#journey.in-aisle>.jjar::after{opacity:var(--ground,0)}
 #journey.in-aisle .jbottle::before,#journey.in-aisle .jbottle::after{opacity:max(var(--ground,0),var(--heel,0))}
 #journey.in-aisle::before{opacity:var(--shade,0);transition:opacity .33s}

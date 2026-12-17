@@ -165,15 +165,46 @@ body #caption.letter .stitch{display:block;color:#945421;fill:none;stroke:curren
   body #letter .paper,body #caption.letter #message{mask-image:none;clip-path:none;border:1px solid}
 }
 
-/* 2026-12-17 황동 아치의 선을 따라 가게를 연다. 입구가 보일 때부터 간판을 켠다. */
-html.mori-opening::before,#mori-intro{
-  position:fixed;inset:0;z-index:120;background:#100c0a;
+/* 2026-12-17 3D 입구와 사진 보기에서 같은 가게에서 찍은 점등 전후를 포갠다. 위쪽 간판부터 창까지 켠다. */
+#gate{display:none;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ :is(main[data-room=hero],#still) #gate{
+  display:block;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:max(100%,355.5556dvh);aspect-ratio:3200/900;--band:28%;--night:url(img/light/gate-before.webp)
+ }
+ #gate::before,#gate::after{
+  content:"";position:absolute;inset:0;background:var(--night) center/cover;
+  -webkit-mask:linear-gradient(90deg,transparent 48.5%,#000 51.5%) no-repeat 100% 0/200% 100%;
+  mask:linear-gradient(90deg,transparent 48.5%,#000 51.5%) no-repeat 100% 0/200% 100%;
+  animation:gate-open 1.66s var(--start,0ms) linear both;clip-path:inset(0 0 calc(100% - var(--band)))
+ }
+ #gate::after{animation-delay:calc(var(--start,0ms) + .81s);clip-path:inset(var(--band) 0 0)}
+ @keyframes gate-open{
+  0%,23%{mask-position:100% 0}
+  34%{mask-position:65% 0}
+  79%{mask-position:37% 0}
+  100%{mask-position:0 0;opacity:0}
+  91%{opacity:1}
+ }
 }
-html.mori-opening::before{content:""}
-html.mori-opening #gate::before,html.mori-opening #gate::after{animation-play-state:paused}
+@media(max-aspect-ratio:799/1000),(aspect-ratio < 4/5){
+ :is(main[data-room=hero],#still) #gate{width:max(100%,79.88889dvh);aspect-ratio:719/900;--band:38%;--night:url(img/light/gate-before_tall.webp)}
+}
+
+#still:has(#gate){background-image:var(--gate-lit);overflow:hidden}
+/* 로고만 선명하게 남겨 두고 그 뒤의 가림막을 걷는다. */
+html.mori-opening:not(.mori-travel)::before{
+  content:"";position:fixed;inset:0;z-index:120;background:#100c0a;
+}
+html.mori-opening:not(.mori-travel) #gate::before,
+html.mori-opening:not(.mori-travel) #gate::after{animation-play-state:paused}
+html.mori-opening :is(#bar,.hero-copy,#caption,#firstDoor){opacity:0;pointer-events:none}
 #mori-intro{
-  display:grid;place-items:center;z-index:121;overflow:hidden;isolation:isolate;
+  position:fixed;inset:0;display:grid;place-items:center;z-index:121;overflow:hidden;isolation:isolate;
   touch-action:manipulation;user-select:none;
+}
+#mori-intro .dusk{
+  position:absolute;inset:0;
   background:radial-gradient(ellipse at 50% 53%,#241911 0%,#160f0c 42%,#0c0908 82%);
 }
 #mori-intro .dawn{
@@ -181,24 +212,24 @@ html.mori-opening #gate::before,html.mori-opening #gate::after{animation-play-st
   background:radial-gradient(ellipse 30% 48% at 50% 50%,#a3662821,transparent),
     radial-gradient(ellipse 44% 9% at 50% 55%,#e99c3b0c,transparent);
 }
-#mori-intro.drawing .dawn{animation:mori-warm 2.15s ease-in-out both}
+#mori-intro.drawing .dawn{animation:mori-warm 2.85s ease-in-out both}
 #mori-intro .seal{display:flex;align-items:center;visibility:hidden;color:var(--amber);will-change:transform}
 #mori-intro.drawing .seal{visibility:visible}
 #mori-intro svg{display:block;overflow:visible;flex:none}
-#mori-intro path{stroke-dasharray:1;stroke-dashoffset:1;animation:mori-draw .8s cubic-bezier(.34,0,.23,1) both}
-#mori-intro path:nth-child(2){animation-delay:95ms}
-#mori-intro path:nth-child(3){animation-delay:190ms}
-#mori-intro path:nth-child(4){animation-delay:320ms;animation-duration:.57s}
-#mori-intro path:nth-child(5){animation-delay:.17s;animation-duration:.52s}
-#mori-intro circle{filter:drop-shadow(0 0 2px #ffbb52);animation:mori-spark .82s .43s both}
+#mori-intro path{stroke-dasharray:1;stroke-dashoffset:1;animation:mori-draw 1.15s cubic-bezier(.34,0,.23,1) both}
+#mori-intro path:nth-child(2){animation-delay:140ms}
+#mori-intro path:nth-child(3){animation-delay:280ms}
+#mori-intro path:nth-child(4){animation-delay:455ms;animation-duration:.84s}
+#mori-intro path:nth-child(5){animation-delay:.26s;animation-duration:.76s}
+#mori-intro circle{filter:drop-shadow(0 0 2px #ffbb52);animation:mori-spark 1.2s .59s both}
 #mori-intro .word{
   position:relative;display:block;color:var(--white);font:500 32px/1 var(--latin);
-  animation:mori-name .82s .23s cubic-bezier(.2,.68,.16,1) both;
+  animation:mori-name 1.21s .34s cubic-bezier(.2,.68,.16,1) both;
 }
 #mori-intro .word::after{
   content:'mori';position:absolute;inset:0;color:transparent;
   background:linear-gradient(110deg,transparent 36%,#f2b565 48%,#ffe7ba 53%,transparent 62%) 100% 50% / 320% 100%;
-  -webkit-background-clip:text;background-clip:text;animation:mori-glint 1.06s .38s ease-in-out both;
+  -webkit-background-clip:text;background-clip:text;animation:mori-glint 1.46s .52s ease-in-out both;
 }
 #mori-intro:not(.drawing) .seal *,#mori-intro:not(.drawing) .word::after{animation-play-state:paused}
 @keyframes mori-draw{from{stroke-dashoffset:1;stroke:#fff1be}to{stroke-dashoffset:0;stroke:var(--amber)}}
@@ -216,3 +247,53 @@ html.mori-opening #gate::before,html.mori-opening #gate::after{animation-play-st
 }
 @keyframes mori-glint{from{background-position:100% 50%}to{background-position:0% 50%}}
 @media(prefers-reduced-motion:reduce){#mori-intro,html.mori-opening::before{display:none}}
+
+/* 유리문 손잡이. 사진에서는 촬영 원본의 좌표를, 실시간 화면에서는 손잡이의 투영 위치를 쓴다. */
+.door-key{
+  --key-size:clamp(46px,6.2dvh,58px);
+  --door-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%23fff1ce' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 10V5.5H26V26H11v-4M26 5.5l-8 3V29l8-3M3 16h11m-4-4 4 4-4 4'/%3E%3Ccircle cx='20.7' cy='18' r='.98' fill='%23fff1ce' stroke='none'/%3E%3C/svg%3E");
+}
+main #hero .hero-copy .door-key{
+  --unit:max(.03125vw,.11111111dvh);
+  position:fixed;left:var(--door-x,calc(50% - 39 * var(--unit)));top:var(--door-y,calc(50% + 85 * var(--unit)));
+  translate:-50% -50%;transform:none;z-index:2;line-height:0;font-size:0;color:transparent;
+  width:var(--key-size);height:var(--key-size);min-width:0;min-height:0;padding:0;margin:0;
+  display:block;touch-action:none;cursor:pointer;background:none;border:0;border-radius:50%;
+  box-shadow:none;transition:opacity .24s;outline-offset:5px;
+}
+@media(aspect-ratio < 4/5){
+  main #hero .hero-copy .door-key{
+    --unit:max(.13908206vw,.11111111dvh);
+    left:var(--door-x,calc(50% + 14 * var(--unit)));top:var(--door-y,calc(50% + 56 * var(--unit)))
+  }
+}
+main #hero .door-key span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+main #hero #enter.door-key::after{content:none}
+main[data-screen=shop]:is([data-room=hero],[data-room=front]) #links{display:none}
+main:is([data-room=hero],[data-room=front]) #photoAction.door-key{
+  opacity:1;mix-blend-mode:normal;background:none
+}
+main #hero .door-key::before,main #photoAction.door-key::before{
+  content:"";position:absolute;left:var(--hx,50%);top:var(--hy,50%);translate:-50% -50%;
+  width:var(--key-size);height:var(--key-size);border-radius:50%;box-sizing:border-box;
+  border:1px solid #ffe4aaab;background:var(--door-icon) center/58% no-repeat,radial-gradient(ellipse at 50% 0%,#674322ed,#21160eed 78%);
+  box-shadow:0 0 0 5px #ffd58d12,0 0 26px #fcad4980,inset 0 0 12px #f6b75e2b,0 3px 14px #10080480;
+  animation:mori-key-in .65s cubic-bezier(.17,.61,.18,1) both,mori-key-halo 2.55s .65s ease-out 3;
+  transition:transform .28s,filter .28s;pointer-events:none
+}
+main .door-key:is(:hover,:focus-visible,.nearby)::before{transform:scale(1.09);filter:brightness(1.28)}
+main #photoAction.door-key:focus-visible::before{outline:2px solid #ffe8bc;outline-offset:5px}
+main #hero .door-key:is(.pushing,:disabled),main.walking-in #photoAction.door-key{opacity:0;pointer-events:none}
+main #hero #enter.door-key[data-s=held]::after{
+  content:"";position:absolute;inset:-4px;width:auto;height:auto;background:none;mask:none;
+  border-radius:50%;border:2px solid transparent;border-top-color:#ffe5b2;animation:mori-key-spin 1s linear infinite
+}
+html:not(.door-ready) main :is(.door-key,#firstDoor){visibility:hidden;pointer-events:none}
+html:not(.door-ready) main .door-key::before{animation:none}
+html.no-3d main #hero #enter[data-s=fail]{display:none}
+@keyframes mori-key-spin{to{rotate:1turn}}
+@keyframes mori-key-in{from{opacity:0;scale:.82}to{opacity:1;scale:1}}
+@keyframes mori-key-halo{from{box-shadow:0 0 0 1px #ffdc9959,0 0 26px #fcad4980}to{box-shadow:0 0 0 18px transparent,0 0 26px #fcad4980}}
+@media(prefers-reduced-motion:reduce){
+  main #hero .door-key::before,main #photoAction.door-key::before{animation:none;transition:none}
+}

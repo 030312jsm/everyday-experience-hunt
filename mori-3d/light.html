@@ -21,31 +21,6 @@ main{position:fixed;inset:0;overflow:hidden;background:#130c08}
 #photo,main::after{position:absolute;inset:0;width:100%;height:100%}
 #photo{object-fit:cover;object-position:50% 50%;transition:opacity .36s ease}
 #photo.dim{opacity:.18}
-/* 2026-12-17 가볍게 보기에서도 같은 가게에서 찍은 점등 전후를 포갠다. 위쪽 간판부터 창까지 켠다. */
-#gate{display:none;pointer-events:none}
-@media(prefers-reduced-motion:no-preference){
- main[data-room=hero] #gate{
-  display:block;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
-  width:max(100%,355.5556dvh);aspect-ratio:3200/900;--band:28%;--night:url(img/light/gate-before.webp)
- }
- #gate::before,#gate::after{
-  content:"";position:absolute;inset:0;background:var(--night) center/cover;
-  -webkit-mask:linear-gradient(90deg,transparent 48.5%,#000 51.5%) no-repeat 100% 0/200% 100%;
-  mask:linear-gradient(90deg,transparent 48.5%,#000 51.5%) no-repeat 100% 0/200% 100%;
-  animation:gate-open 1.66s linear both;clip-path:inset(0 0 calc(100% - var(--band)))
- }
- #gate::after{animation-delay:.81s;clip-path:inset(var(--band) 0 0)}
- @keyframes gate-open{
-  0%,23%{mask-position:100% 0}
-  34%{mask-position:65% 0}
-  79%{mask-position:37% 0}
-  100%{mask-position:0 0;opacity:0}
-  91%{opacity:1}
- }
-}
-@media(max-aspect-ratio:799/1000),(aspect-ratio < 4/5){
- main[data-room=hero] #gate{width:max(100%,79.88889dvh);aspect-ratio:719/900;--band:38%;--night:url(img/light/gate-before_tall.webp)}
-}
 main::after{content:'';background:linear-gradient(180deg,#10080799,transparent 19%,transparent 55%,#09040193),radial-gradient(ellipse 61% 64% at 7% 83%,#0d0604fa,#110905bb 44%,transparent 86%);pointer-events:none}
 #caption{position:absolute;z-index:1;bottom:clamp(45px,10dvh,132px);left:calc(var(--edge) + 1vw);right:var(--edge);text-shadow:0 2px 16px #140702c9}
 #section{color:var(--amber);font:400 15px/1.5 var(--serif);letter-spacing:.04em}

@@ -259,6 +259,7 @@ real.addEventListener('click',e=>{
   if(id)fullSite('app.html?pick='+id,'3D 체험하기');
 });
 next.onclick=()=>{
+  if(stage<2 && !document.documentElement.classList.contains('door-ready'))return;
   if(stage===6){start();return;}
   if(stage===5){markOpened(current);returned(current);focus();return;}
   if(stage===4){readLetter();return;}
@@ -297,8 +298,8 @@ addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 // 사진 모드에서도 원근에 맞춘 문과 선반을 사용할 수 있게 한다.
 // 숫자는 각 사진을 찍을 때 같은 카메라로 측정한 투영 위치(px)다.
 const focusPoints = {
-  hero: [3200,900,1449,391,1578,689,1558,562],
-  tall: [719,900,300,411,385,607,372,523],
+  hero: [3200,900,1449,391,1578,689,1561,535],
+  tall: [719,900,300,411,385,607,373.5,506],
   front:[1280,720,473,272,602,548,583,431],
   hall: [1280,720,546,326,1280,524,826,450],
   near: [1280,720,746,799,853,909,966,246]
@@ -338,6 +339,12 @@ function placePhoto(){
   offsetX=Math.max(0,Math.min(dx,dx*.5+(aim-w*.5)*scale*drift));
   offsetY=dy*(stage>1 ? .34 : .5);
   frame.style.objectPosition=(-offsetX)+'px '+(-offsetY)+'px';
+  const entrance = stage<2;
+  detail.classList.toggle('door-key',entrance);
+  detail.tabIndex=entrance ? 0:-1;
+  detail.setAttribute('aria-hidden',String(!entrance));
+  if (entrance) detail.setAttribute('aria-label','문 열고 들어가기');
+  else detail.removeAttribute('aria-label');
   if (stage===3) { shelf.measure(); return; }
   const left=Math.max(0,x0*scale-offsetX),top=Math.max(0,y0*scale-offsetY);
   const right=Math.min(width,x1*scale-offsetX),bottom=Math.min(height,y1*scale-offsetY);
@@ -359,6 +366,9 @@ function placePhoto(){
     const amount=Math.max(0,Math.min(1,(push-7)/(length-7)));
     return {amount, tap:hand.max<=14, open:amount>=.63};
   }
+detail.onclick=e=>{
+  if (!e.detail && stage<2 && !walking && document.documentElement.classList.contains('door-ready')) next.click();
+};
 let heldPhoto;
 detail.onpointerdown=e=>{
   if (!e.isPrimary || e.button!==0) return;

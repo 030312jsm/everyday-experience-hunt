@@ -158,6 +158,7 @@ export function bottleSet(jars,kinds){
     // 마지막 precompile이 유리와 종이를 모두 미리 그린다. 첫 화면부터는 update가 준비 여부를 본다.
     j.g.add(shell);
     j.shell=shell;
+    j.knot=tag.position;
     return {j,k,exposure,shell,original,tag,face,coat,ready:false,title:null};
   }).slice(1);
   const selected=key=>items[key-1];
