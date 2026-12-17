@@ -155,7 +155,7 @@ main[data-screen=returned]::after{
 }
 
 /* 원본 사진의 재료와 불빛이 보이는 공간을 넓힌다. 영상 재생 여부는 계속 표시한다. */
-#caption.shop :is(#section,#lines), main[data-screen=shop]:not([data-room=hero]) #heading,
+#caption.shop :is(#section,#lines,#heading),
 #caption.feel #lines, #caption.returned #lines, #caption.letter :is(#origin,#gift small,#section){
  position:absolute;inset:0 auto auto 0;clip-path:inset(50%);overflow:hidden;white-space:nowrap;width:1px;height:1px;margin:0;padding:0;pointer-events:none}
 main[data-screen=shop]::after,main[data-screen=feel]::after{

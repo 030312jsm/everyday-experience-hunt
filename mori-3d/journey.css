@@ -368,6 +368,13 @@ html.mori-handoff #bar nav{display:none}
 }
 #journey:is([data-mode=cork],[data-mode=enter]) .jacts{margin-top:0}
 #journey[data-mode=jar] .jacts{margin-top:24px}
+/* 2026-12-17 선반에서 꺼낸 병만 선택 버튼 바로 아래에 돌려놓는 동작을 둔다. */
+#journey[data-mode=jar] .jacts:has(.to-shelf){
+  width:fit-content;flex-flow:column nowrap;align-items:center;row-gap:4px
+}
+@media(max-width:900px) and (orientation:portrait){
+  #journey[data-mode=jar] .jacts:has(.to-shelf){margin-inline:auto}
+}
 #journey[data-mode=mood]{--cw:min(39vw,522px)}
 #journey[data-mode=mood] .jjar{filter:brightness(.86)}
 #journey[data-mode=mood] .jmood>button{display:flex;gap:15px;padding-block:3px;min-height:clamp(48px,8.75dvh,84px)}
