@@ -39,7 +39,7 @@ $('#bar').outerHTML = '<header id="bar"><a href="./" class="mark" aria-label="mo
 $('main').innerHTML = '<p id="guide" role="status"></p><p id="press" aria-hidden="true"></p>'
   + '<div id="tools"><button id="again" type="button">← 병으로 돌아가기</button><button id="skip" type="button" hidden>편지 먼저 읽기</button>'
   + '<button id="auto" type="button" aria-pressed="false">자동으로 만지기</button><button id="view" type="button" aria-pressed="false">위에서 보기</button></div>'
-  + '<section id="letter" tabindex="-1" aria-label="병이 건네는 편지" hidden><div class="paper"><span class="origin"></span><h2></h2><p></p><small>이 병이 건넨 것</small><b></b></div>'
+  + '<section id="letter" tabindex="-1" aria-label="병이 건네는 편지" hidden><div class="paper"><span class="origin"></span><h2></h2><p></p><small>이 병이 건네는 말</small><b></b></div>'
   + '<div class="acts"><button id="home" class="cta" type="button">가게에 병 돌려놓기</button><button id="more" type="button">조금 더 만지기</button></div></section>';
 $('#gl').insertAdjacentHTML('afterend', '<svg id="drop" width="40" height="40" viewBox="-20 -20 40 40" aria-hidden="true"><path class="halo" d="M0-11C4-5 7-1 7 3A7 7 0 0 1-7 3C-7-1-4-5 0-11Z"/><path class="b" d="M0-11C4-5 7-1 7 3A7 7 0 0 1-7 3C-7-1-4-5 0-11Z"/><circle class="tip" cx="0" cy="3" r="5.2" fill="none" stroke="none"/></svg>');
 document.body.className = '';
