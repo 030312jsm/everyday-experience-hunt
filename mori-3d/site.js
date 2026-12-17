@@ -274,9 +274,6 @@ function land(k) {
 }
 async function goOut() {
   hush(); labels?.dismiss(); store.dataset.at = 'walk';
-  // 다음 손님을 위해 기록을 비울 때까지 처음 봤던 입구 사진을 준비해 둔다.
-  const first=new Image();
-  first.src=(calm?'img/hero3d':'img/light/gate-before')+(innerWidth/innerHeight<.8?'_tall':'')+'.webp'+(calm?'?front=1217e':'');
   await S.walkOut();
   labels?.destroy(); labels = null;
   const bye = visit.opened.length === 5 ? '가게 불은 저희가 끌게요. 손끝에 온기가 남았으면 해요.' :
@@ -379,11 +376,15 @@ syncTop();
 const q = new URLSearchParams(location.search);
 const kindAt = (key) => Object.hasOwn(KOF, q.get(key)) ? KOF[q.get(key)] : null;
 const k0 = kindAt('k'), pick = kindAt('pick'), back = kindAt('back');
-// 2026-12-17 첫 방문의 입구에서만 켠다. 병 바로 열기와 가게로 돌아오기는 항상 켜진 상태다.
-S.ready.then(() => frames(2)).then(() => {
-  // 모델을 읽고 처음 두 프레임을 그리는 시간은 점등 시간에 넣지 않는다.
-  if (!k0 && !pick && !back) S.openShop();
+// 가게 앞은 처음 그리는 프레임부터 소등 상태다. 다른 경로는 원래 밝기로 바로 이어진다.
+const ignite = k0 || pick || back ? null : S.openShop();
+S.ready.then(() => frames(2)).then(async () => {
   door.ready(enter);
+  if (!ignite) return;
+  // 로고가 출발하고 실제 가게가 그려지는 동안에만 점등 시계가 진행된다.
+  const moveLogo = await window.moriOpening?.present();
+  await ignite(moveLogo);
+  document.documentElement.classList.add('door-ready');
 });
 if (k0 || pick || back) { hero.hidden = true; store.hidden = false; }
 if (k0) { J?.prime(); startTouch(k0); }                                                           // 주소에 촉감이 있으면 바로 그 병 앞에서 시작

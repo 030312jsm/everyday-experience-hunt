@@ -120,11 +120,9 @@ body.kinds #bar nav a:hover{transition-delay:0s}
 
 /* ── 2026-12-14 첫 화면, 홀, 돌아온 가게, 나가는 길 ──
    interface.css가 뒤에 오므로 더 구체적인 선택자로 덮어씀. 단추는 어느 화면에서나 왼쪽 아래 같은 자리(교수 "뭐 눌러야 돼?") */
-/* 2026-12-15 첫 장을 현재 가게와 같은 화각으로 준비해 간판과 창틀이 두 겹으로 보이지 않게 함 */
-#still{position:absolute;inset:0;z-index:-2;background:#08070a var(--gate-poster) center/cover;transition:opacity .51s ease-in-out,visibility 0s .51s}
-#still::after{content:"";position:absolute;inset:0;background:#08070a1c}
-#still.off{opacity:0;visibility:hidden}
-@media(prefers-reduced-motion:reduce){#still{transition:none}}
+/* 실시간 장면 뒤에 다른 가게를 겹쳐 놓지 않는다. */
+#still{display:none}
+.still-store #still:not(.off){display:block;position:absolute;inset:0;z-index:-2;background:#08070a var(--gate-poster) center/cover}
 html.k #still{display:none}
 
 main .hero-copy .kicker{letter-spacing:.06em;font-size:15px}

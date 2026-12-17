@@ -3,53 +3,56 @@
   const root = document.documentElement;
   const q = new URLSearchParams(location.search);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const realtime = document.currentScript.hasAttribute('data-store');
+  const direct = ['k','pick','back','scene','light'].some(key => q.get(key));
+  if (realtime && !direct) root.classList.add('preparing-store');
   const unlock = () => root.classList.add('door-ready');
-  if (reduced.matches || !Element.prototype.animate || history.state?.moriLoad ||
-      ['k','pick','back','scene','light'].some(key => q.get(key))) return unlock();
+  if (reduced.matches || !Element.prototype.animate || history.state?.moriLoad || direct) {
+    if (!realtime) unlock();
+    return;
+  }
 
-  const hold = 1850, glide = 1850, lights = 2110;
-  let finish, cover, timer, gate, lightStart;
+  const hold = 1850, glide = 1850;
+  let drawn, enterScene, moving, cover, timer;
+  const emblem = new Promise(resolve => { drawn = resolve; });
+  const scene = new Promise(resolve => { enterScene = resolve; });
+  const departure = new Promise(resolve => { moving = resolve; });
   const events = new AbortController();
   const options = { capture:true, signal:events.signal };
-  window.moriOpening = new Promise(resolve => { finish = resolve; });
+  // present()는 소등 상태인 3D 첫 화면을 받은 뒤 호출한다. 사진 모드에는 가짜 점등을 넣지 않는다.
+  let staticView = !realtime;
+  window.moriOpening = {
+    emblem,
+    present() { enterScene(); return departure; },
+    staticView() {
+      staticView = true;
+      enterScene();
+      if (events.signal.aborted) unlock();
+    }
+  };
   root.classList.add('mori-opening');
 
   function uncover(soft = false) {
     if (events.signal.aborted) return;
     events.abort();
     clearTimeout(timer);
-    // 느린 기기에서 3D 준비가 끝나도 사진에서 켠 등을 다시 끄지 않는다.
-    const now = performance.now();
-    if (gate && (!lightStart || now < lightStart)) {
-      gate.style.removeProperty('--start');
-      lightStart = now;
-    }
-    if (gate && window.moriDoor) moriDoor.lightStart = lightStart;
-    // 먼저 문 안쪽까지 밝힌다. 렌더러가 늦어도 손님의 첫 누름은 기억한다.
-    if (!gate || reduced.matches) unlock();
-    else {
-      const remaining = Math.max(0,lightStart+2470-now);
-      const timer = setTimeout(unlock,remaining+70);
-      gate.addEventListener('animationend',function lit(e) {
-        if (e.animationName !== 'gate-open' || e.pseudoElement !== '::after') return;
-        gate.removeEventListener('animationend',lit);
-        clearTimeout(timer); unlock();
-      });
-    }
+    drawn(); moving();
+    if (staticView) unlock();
     root.classList.remove('mori-opening','mori-travel');
-    if (!cover || !soft) { cover?.remove(); finish(); return; }
+    if (!cover || !soft) { cover?.remove(); return; }
     cover.style.pointerEvents = 'none';
     // 실제 머리글로 넘기면서 입장 버튼을 천천히 드러낸다.
     for (const el of document.querySelectorAll('#bar > :not(.mark),.hero-copy,#caption')) {
       el.animate([{opacity:0},{}], {duration:720, easing:'ease-out'});
     }
-    const reveal = () => { cover.remove(); finish(); };
+    const reveal = () => cover.remove();
     cover.animate([{opacity:1},{opacity:0}], {
       duration:180, easing:'cubic-bezier(.32,0,.18,1)', fill:'forwards'
     }).finished.then(reveal, reveal);
   }
   const skip = () => uncover();
-  timer = setTimeout(skip, 6300);
+  // 로딩이 아주 길어져도 가벼운 입구와 재시도 단추를 가리지 않는다.
+  timer = setTimeout(skip, 15800);
   window.addEventListener('pagehide',skip,options);
   window.addEventListener('keydown',skip,options);
   window.addEventListener('wheel',skip,options);
@@ -58,18 +61,11 @@
   async function play() {
     const mark = document.querySelector('#bar .mark');
     if (!mark || events.signal.aborted) return skip();
-    gate = document.getElementById('gate');
-    const still = document.getElementById('still');
-    if (still) {
-      gate = document.createElement('div');
-      gate.id = 'gate';
-      gate.setAttribute('aria-hidden','true');
-      still.append(gate);
-    }
+    if (staticView) enterScene();
     cover = document.createElement('div');
     cover.id = 'mori-intro';
     cover.setAttribute('aria-hidden','true');
-    cover.innerHTML = '<div class="dusk"></div><div class="dawn"></div><div class="seal">'+
+    cover.innerHTML = '<div class="dusk"><div class="dawn"></div></div><div class="seal">'+
       '<svg viewBox="0 0 34 40" fill="none" stroke="currentColor" stroke-width="1.4">'+
       '<path pathLength="1" d="M2 37V18a15 15 0 0 1 30 0v19"/>'+
       '<path pathLength="1" d="M7 37V18a10 10 0 0 1 20 0v19"/>'+
@@ -118,13 +114,26 @@
     const k = 1/scale;
     const pose = (x,y,s) => 'translate('+x+'px,'+y+'px) scale('+s+')';
     const lift = Math.min(28,innerHeight*.038);
-    // 하나의 시간축에서 이동 중 어두운 가게, 간판, 창 순으로 이어진다.
-    lightStart = performance.now() + lights;
-    gate?.style.setProperty('--start',lights+'ms');
     root.classList.add('mori-travel');
     cover.classList.add('drawing');
-    cover.querySelector('.dusk').animate([{opacity:1},{opacity:0}], {
-      delay:hold, duration:glide-90, easing:'cubic-bezier(.36,0,.26,1)', fill:'both'
+    // 아치가 그려지는 동안은 네트워크로 모형을 받고, 마지막 획부터 무거운 셰이더 준비를 시작한다.
+    setTimeout(drawn,1280);
+    const w=innerWidth,h=innerHeight;
+    window.addEventListener('resize',() => {
+      if (Math.abs(innerWidth-w)>2 || Math.abs(innerHeight-h)>24) skip();
+    },options);
+    // 중앙의 로고는 먼저 그린다. 유리창을 실제로 그리기 전에는 어두운 배경을 걷지 않는다.
+    await new Promise(resolve => setTimeout(resolve,hold));
+    if (events.signal.aborted) return;
+    await scene;
+    if (events.signal.aborted) return;
+    clearTimeout(timer);
+    timer = setTimeout(skip,glide+6000);
+    const brightness = getComputedStyle(seal).opacity;
+    cover.classList.add('arriving');
+    seal.animate([{opacity:brightness},{opacity:1}], {duration:440,easing:'ease-out'});
+    const dusk = cover.querySelector('.dusk').animate([{opacity:1},{opacity:0}], {
+      duration:glide-125, easing:'cubic-bezier(.34,0,.23,1)', fill:'both'
     });
     // 단일 가감속 곡선을 따라 이동해 중간 지점에서 속도가 튀지 않는다.
     const arc = Array.from({length:21},(_,i) => {
@@ -132,14 +141,22 @@
       return {transform:pose(dx*f,dy*f-lift*arch,1-(1-k)*(f+.045*arch))};
     });
     const travel = seal.animate(arc,{
-      duration:glide,delay:hold,easing:'cubic-bezier(.46,0,.18,1)',fill:'both'
+      duration:glide,easing:'cubic-bezier(.46,0,.18,1)',fill:'both'
     });
-    const w=innerWidth,h=innerHeight;
-    window.addEventListener('resize',() => {
-      if (Math.abs(innerWidth-w)>2 || Math.abs(innerHeight-h)>24) skip();
-    },options);
-    await travel.finished;
-    uncover(true);
+    if (staticView) {
+      await travel.finished;
+      uncover(true);
+      return;
+    }
+    // 프레임이 느려져도 글자와 등불이 서로 앞서 가지 않도록 같은 시계로 그린다.
+    travel.pause(); dusk.pause();
+    travel.currentTime=dusk.currentTime=0;
+    moving(seconds => {
+      if (events.signal.aborted) return;
+      const ms=seconds*1000;
+      travel.currentTime=dusk.currentTime=ms;
+      if (ms>=glide) uncover(true);
+    });
   }
   const start = () => play().catch(skip);
   if (document.readyState==='loading') document.addEventListener('readystatechange',start,{once:true});
