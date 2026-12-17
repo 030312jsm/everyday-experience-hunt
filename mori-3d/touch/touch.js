@@ -2341,12 +2341,8 @@ room.watch(window,'pageshow',()=>{if(!muted)audio();});
 // ── 물방울 커서와 손 옆 안내 ─────────────────────────────────────────────
 // 조금 늦게 따라오고, 움직이면 꼭지가 뒤로 늘어짐. 누르면 차오르며 시계 반대 방향으로 45도 기욺
 const drop = $('#drop'), D = { x: innerWidth / 2, y: innerHeight / 2, tx: innerWidth / 2, ty: innerHeight / 2, px: innerWidth / 2, py: innerHeight / 2, ang: 0, s: 0, k: 0, down: 0 };
-// 이불에는 손등. 화면에 손가락이 직접 닿으면 커서를 숨긴다.
+// 2026-12-17 이불의 손 모양은 쓸기 안내에만 쓰고, 커서는 다른 병과 같은 물방울을 쓴다.
 const palmPath='M-5 14Q-7 10-11 6L-15 .1C-16.8-3.6-13.1-5.2-10.3-2L-7 1.2L-8-10.1C-8.4-13.6-4.2-14-3.8-10.8L-3-3.7L-3.1-14C-3.1-17.2 1.3-17.1 1.4-14L1.7-4.4L2.2-12.1C2.5-15.3 6.6-14.6 6.3-11.4L6-3L7.3-8.1C8.1-11.1 11.7-10 11.3-7.2L10 2.6Q9.6 7.5 6.4 11L6.5 14Q1 16.1-5 14Z';
-if(BLANKET){
-  drop.classList.add('palm');
-  drop.innerHTML='<path class="halo" d="'+palmPath+'"/><path class="b" d="'+palmPath+'"/>';
-}
 if (matchMedia('(pointer: fine)').matches) body.classList.add('drop');
 room.watch(window,'pointermove', (e) => { if (e.pointerType !== 'mouse' || auto) return; D.tx = e.clientX; D.ty = e.clientY; body.classList.toggle('in', e.target === canvas); });
 room.watch(document,'mouseout', (e) => { if (!e.relatedTarget && !auto) body.classList.remove('in'); });
@@ -2431,10 +2427,7 @@ room.track((dt) => {
   D.ang += ((((want - D.ang) % 360) + 540) % 360 - 180) * (1 - Math.exp(-dt * 9));
   D.ang = (((D.ang + 180) % 360) + 360) % 360 - 180;                                  // 같은 각도를 -180~180 안으로
   D.k += (D.down - D.k) * (1 - Math.exp(-dt * 14));
-  if(BLANKET){
-    D.tilt=(D.tilt||0)+(THREE.MathUtils.clamp(vx/Math.max(dt,.001)*.011,-8,8)-(D.tilt||0))*(1-Math.exp(-dt*9));
-    drop.style.transform = 'translate('+(D.x-20)+'px,'+(D.y-20+2.5*D.k)+'px) rotate('+(-11+(calm?0:D.tilt))+'deg) scale('+(1-.11*D.k)+')';
-  }else drop.style.transform = `translate(${D.x - 20}px,${D.y - 23}px) rotate(${D.ang - 45 * D.k}deg) scale(${1 - 0.25 * D.s},${1 + 0.5 * D.s})`;
+  drop.style.transform = `translate(${D.x - 20}px,${D.y - 23}px) rotate(${D.ang - 45 * D.k}deg) scale(${1 - 0.25 * D.s},${1 + 0.5 * D.s})`;
   guideHand();
 });
 room.watch(window,'resize', () => {

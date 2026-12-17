@@ -14,11 +14,7 @@ body.drop #gl{cursor:none}
 #drop{position:fixed;left:0;top:0;z-index:6;pointer-events:none;overflow:visible;opacity:0;transition:opacity .3s;transform-origin:20px 23px}
 #drop .b{fill:rgba(239,229,212,0);stroke:var(--cream);stroke-width:1;transition:fill .25s}
 #drop .halo{fill:none;stroke:rgba(8,12,30,.4);stroke-width:2.8}   /* 흰 구름 위에서도 보이게 뒤에 옅은 남색 테두리 */
-#drop.palm{transform-origin:20px 20px;filter:drop-shadow(0 2px 2px #130f1959)}
-#drop.palm path,#press .palm-guide{stroke-linecap:round;stroke-linejoin:round}
-#drop.palm .halo{stroke:#17121e6b;stroke-width:3.1}
-#drop.palm .b{fill:#fff1d62b;stroke:#fff7e6;stroke-width:1.36}
-body.pressing #drop.palm .b{fill:#ffebc578;stroke-width:1.54}
+#press .palm-guide{stroke-linecap:round;stroke-linejoin:round}
 body.drop.in #drop{opacity:1}
 body.drop.in.sky #drop{opacity:.35}      /* 만질 수 없는 곳 */
 body.drop.in.quiet #drop{opacity:0}
