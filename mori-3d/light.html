@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#130c08">
+<title>mori · 가볍게 둘러보기</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{"imports":{"three":"./assets/vendor/three/three.module.min.js"}}</script>
+<link rel="stylesheet" href="assets/vendor/fonts.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="journey.css">
+<link rel="stylesheet" href="interface.css">
+<style>
+/* 2026-12-15 가게에서 촬영한 사진과 병 고르기 장면을 잇는 가벼운 미리보기. */
+body{background:#130c08;color:var(--white);font-family:var(--sans)}
+#bar .real{display:inline-flex;min-height:42px;align-items:center;font:400 14px var(--sans);letter-spacing:.02em;color:inherit}
+#bar .real:hover,main a:hover{color:var(--amber)}
+main{position:fixed;inset:0;overflow:hidden;background:#130c08}
+#photo,main::after{position:absolute;inset:0;width:100%;height:100%}
+#photo{object-fit:cover;object-position:50% 50%;transition:opacity .36s ease}
+#photo.dim{opacity:.18}
+/* 2026-12-17 가볍게 보기에서도 같은 가게에서 찍은 점등 전후를 포갠다. 위쪽 간판부터 창까지 켠다. */
+#gate{display:none;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ main[data-room=hero] #gate{
+  display:block;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:max(100%,355.5556dvh);aspect-ratio:3200/900;--band:28%;--night:url(img/light/gate-before.webp)
+ }
+ #gate::before,#gate::after{
+  content:"";position:absolute;inset:0;background:var(--night) center/cover;
+  -webkit-mask:linear-gradient(90deg,transparent 48.5%,#000 51.5%) no-repeat 100% 0/200% 100%;
+  mask:linear-gradient(90deg,transparent 48.5%,#000 51.5%) no-repeat 100% 0/200% 100%;
+  animation:gate-open 1.66s linear both;clip-path:inset(0 0 calc(100% - var(--band)))
+ }
+ #gate::after{animation-delay:.81s;clip-path:inset(var(--band) 0 0)}
+ @keyframes gate-open{
+  0%,23%{mask-position:100% 0}
+  34%{mask-position:65% 0}
+  79%{mask-position:37% 0}
+  100%{mask-position:0 0;opacity:0}
+  91%{opacity:1}
+ }
+}
+@media(max-aspect-ratio:799/1000),(aspect-ratio < 4/5){
+ main[data-room=hero] #gate{width:max(100%,79.88889dvh);aspect-ratio:719/900;--band:38%;--night:url(img/light/gate-before_tall.webp)}
+}
+main::after{content:'';background:linear-gradient(180deg,#10080799,transparent 19%,transparent 55%,#09040193),radial-gradient(ellipse 61% 64% at 7% 83%,#0d0604fa,#110905bb 44%,transparent 86%);pointer-events:none}
+#caption{position:absolute;z-index:1;bottom:clamp(45px,10dvh,132px);left:calc(var(--edge) + 1vw);right:var(--edge);text-shadow:0 2px 16px #140702c9}
+#section{color:var(--amber);font:400 15px/1.5 var(--serif);letter-spacing:.04em}
+#heading{font:400 clamp(38px,4.3vw,82px)/1.32 var(--serif);letter-spacing:-.055em;text-wrap:balance;margin:12px 0 16px}
+#lines{white-space:pre-line;word-break:keep-all;font:400 clamp(16px,1.32vw,22px)/1.72 var(--sans);letter-spacing:-.01em}
+#links{display:flex;align-items:center;flex-wrap:wrap;gap:15px 24px;margin-top:30px}
+#links .cta{background:#f6e9d2;color:#291b12;font:500 16px/1.35 var(--sans);min-height:54px;padding:13px 24px;display:inline-flex;align-items:center;gap:20px;letter-spacing:.015em;text-decoration:none}
+#links .cta:hover{background:#f9d59d}
+#links .cta::after{content:"";width:26px;height:14px;display:block;background:currentColor;mask:var(--arrow) center / contain no-repeat}
+#aside{min-height:44px;display:inline-flex;align-items:center;color:inherit;font-size:15px;text-decoration:underline;text-underline-offset:5px;text-decoration-color:#fbdfad8a}
+#aside:hover{color:var(--amber)}
+#pages{display:flex;gap:12px;align-items:center;position:absolute;right:var(--edge);bottom:clamp(45px,10dvh,132px);z-index:1}
+#pages button{position:relative;display:grid;place-items:center;font:400 18px/1 var(--latin);min-width:44px;min-height:48px;color:#fff2dcba;text-shadow:0 1px 6px #150906e6}
+#pages button::after{content:"";position:absolute;bottom:2px;height:1px;width:34px;background:currentColor;opacity:.43}
+#pages button[aria-current=true],#pages button:hover{color:var(--amber)}
+#pages button[aria-current=true]::after{opacity:1;height:2px}
+body.journey main{visibility:hidden}
+#pages[hidden],#nametag[hidden]{display:none}
+#caption.letter{max-width:530px;right:var(--edge)}
+.letter #heading{font-size:clamp(27px,3.2vw,48px);overflow-wrap:anywhere;word-break:keep-all}
+#notice{position:fixed;inset:auto 0 0;z-index:10;background:#180e09;color:#fae5c5;padding:16px 5vw;text-align:center;font-size:15px}
+#notice a{color:inherit;text-decoration:underline}
+@media(max-width:810px) and (orientation:portrait){
+ main::after{background:linear-gradient(#09050296,transparent 18%,transparent 35%,#100705d1 68%,#090401f0)}
+ #caption{left:var(--edge);bottom:calc(91px + env(safe-area-inset-bottom))}
+ #section{font-size:13px}
+ #heading{font-size:clamp(29px,8.5vw,51px);margin:9px 0 13px}
+ #lines{font-size:clamp(14px,4.2vw,18px);line-height:1.6}
+ #links{gap:8px 17px;margin-top:22px}
+ #links .cta{font-size:15px;padding:11px 17px;min-height:49px;gap:15px}
+ #links .cta::after{width:21px}
+ #aside{font-size:14px}
+ #pages{left:var(--edge);right:auto;bottom:calc(18px + env(safe-area-inset-bottom));gap:4px}
+ #bar .real{font-size:13px}
+ #caption.letter{bottom:calc(46px + env(safe-area-inset-bottom))}
+ #photo[data-stage=hall]{object-position:44% center}
+ #photo[data-stage=front]{object-position:42% center}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #bar .real{font-size:12px}
+ #caption{bottom:21px}
+ #section{font-size:12px}
+ #heading,.letter #heading{font-size:26px;margin:5px 0 7px}
+ #lines{font-size:14px;line-height:1.5}
+ #links{margin-top:11px;gap:14px}
+ #links .cta{font-size:14px;min-height:42px;gap:10px;padding:9px 16px}
+ #aside{font-size:13px}
+ #pages{right:14px;bottom:21px;gap:2px}
+ #pages button{min-width:40px;font-size:15px;min-height:44px}
+ main::after{background:linear-gradient(90deg,#090401db,transparent 80%),linear-gradient(transparent 70%,#0904019c)}
+}
+@media(max-width:360px){#links .cta{gap:9px;padding:10px 13px}#aside{font-size:13px}#links{gap:12px}}
+@media(prefers-reduced-motion:reduce){#photo{transition:none}}
+</style>
+<link rel="stylesheet" href="light.css">
+</head>
+<body>
+<header id="bar">
+  <a href="light.html" class="mark" aria-label="mori, 이름표를 비우고 처음으로" title="이름표를 비우고 처음으로">mori</a>
+  <a class="real" href="app.html">3D 체험하기</a>
+  <button type="button" id="mute" aria-pressed="true" data-label="소리 켜기" hidden>소리 켜기</button>
+</header>
+<main>
+  <img id="photo" src="img/hero3d.webp?front=1217e" alt="늦은 밤 간판에 불이 켜진 가게">
+  <div id="gate" aria-hidden="true"></div>
+  <video id="motion" muted playsinline preload="none" hidden aria-hidden="true"></video>
+  <section id="caption" aria-live="polite">
+    <p id="section">촉감을 보관하는 가게</p>
+    <nav id="visits" aria-label="카운터에 남긴 이름표" hidden></nav>
+    <div id="message"><span id="origin" hidden></span>
+    <h1 id="heading" tabindex="-1">손끝에 남은 온기</h1>
+    <p id="lines">종일 차가운 화면만 쥔 손을 위한 가게예요.<br>병을 하나 골라 이름표를 달아 보세요.</p>
+    <p id="gift" hidden><small>이 병이 건넨 것</small><b></b></p>
+    </div>
+    <div id="links">
+      <button type="button" class="cta" id="nextView">가게 앞으로</button>
+      <button id="filmAction" type="button" hidden>잠시 멈춤</button>
+      <a id="aside" href="light.html?scene=choose">병 먼저 고르기</a>
+    </div>
+  </section>
+  <nav id="pages" aria-label="장면">
+    <button aria-label="거리에서 본 가게" aria-current="true">01</button><button aria-label="가게의 유리문">02</button><button aria-label="홀">03</button><button aria-label="카운터">04</button>
+  </nav>
+</main>
+<p id="notice" hidden>폴더의 mori_start.cmd로 열면 병을 직접 고를 수 있어요.　<a href="../compare.html?mode=now">사진으로 보기 ↗</a></p>
+<script>
+if(location.protocol==='file:')document.querySelector('#notice').hidden=false;
+</script>
+<script type="module" src="visit-controls.js"></script>
+<script type="module" src="light.js"></script>
+</body>
+</html>

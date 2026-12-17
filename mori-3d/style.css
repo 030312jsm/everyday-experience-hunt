@@ -12,20 +12,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
 #gl{touch-action:none}   /* 2026-12-03 터치 화면: 가게 3D 위에서 손가락으로 만져도 페이지가 밀리거나 확대되지 않게 */
 html,body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-#real{position:fixed;inset:0;z-index:0;pointer-events:none;background:#08070a;transition:opacity 1s}
-#real.off{opacity:0}
-#real.dive{z-index:4}
-#real.dive .cam{animation:none;transform-origin:var(--hx) var(--hy);transform:scale(3.4);filter:brightness(5) saturate(.4);transition:transform 1s cubic-bezier(.55,0,.85,.35),filter 1s ease-in}
-#real .cam,#real .cam>*{position:absolute;inset:0;width:100%;height:100%}
-#real .cam>*{object-fit:cover}
-/* 사진이 멈춰 있지 않게 아주 느린 카메라 움직임(레퍼런스: 방마다 천천히 둘러보는 카메라). 영상·사진이 한 겹 안에 있어 같이 움직이므로 이음매가 안 생김 */
-#real .cam{animation:drift 26s ease-in-out infinite alternate;will-change:transform}
-@keyframes drift{from{transform:scale(1.03) translate(.6%,.4%)}to{transform:scale(1.075) translate(-1%,-.6%)}}
-@media (prefers-reduced-motion:reduce){#real .cam{animation:none}}
-/* 영상 첫 프레임 = 지금 사진, 영상 끝 프레임 = 다음 사진이라 겹치지 않고 바로 바꿔 끼움(투명도로 섞지 않음) */
-#real .cam>video{visibility:hidden}
-#real .cam>video.on{visibility:visible}
-#real .cam>img.top{opacity:0}
 #bar .mark,#stage{transition:opacity .6s}
 body.sign #bar .mark,body.sign #stage{opacity:0}
 main{position:fixed;inset:0;z-index:1;pointer-events:none}
@@ -52,19 +38,18 @@ body.kinds #bar nav a:hover{transition-delay:0s}
 
 /* 첫 화면 */
 #hero{position:absolute;inset:0;transition:opacity .8s}
-#hero::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse 60% 55% at 50% 48%,rgba(8,6,5,.3),rgba(8,6,5,.88))}
+#hero::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse 60% 65% at 50% 48%,rgba(8,6,5,.67),rgba(8,6,5,.36) 50%,rgba(8,6,5,.71))}
 #hero.out{opacity:0}
 .hero-copy{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);text-align:center;width:min(90vw,560px)}
 .logo{font-family:var(--latin);font-weight:400;font-size:clamp(52px,6vw,84px);line-height:.9;letter-spacing:.12em;color:var(--white)}
 .hero-copy .kicker{font-size:11.5px;letter-spacing:.32em;color:var(--cream2);margin-top:16px}
-.lead{font-family:var(--serif);font-size:clamp(14px,1.1vw,16px);line-height:1.9;margin-top:26px;color:var(--cream2)}
+.lead{font-family:var(--serif);font-size:clamp(14px,1.1vw,17px);line-height:1.9;margin-top:26px;color:var(--white);text-shadow:0 1px 4px #100905,0 0 18px #100905}
 #enter{position:absolute;left:50%;bottom:9vh;transform:translateX(-50%)}
 
 /* 둘러보기 */
 #store{position:absolute;inset:0}
-#store::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;transition:opacity 1s;background:radial-gradient(ellipse 62% 60% at 50% 46%,rgba(8,6,5,0) 40%,rgba(8,6,5,.72));opacity:.75}
-#store.d3::before{opacity:1;background:radial-gradient(ellipse 70% 72% at 50% 52%,rgba(8,6,5,0) 45%,rgba(8,6,5,.55))}   /* 3D 장면: 실사 사진(img/store)처럼 가장자리만 살짝 어둡게(2026-12-03 3D만 쓰면서 옅게) */
-#store.stage::before{opacity:1;background:linear-gradient(90deg,rgba(8,6,5,.55),rgba(8,6,5,0) 34%),radial-gradient(ellipse 70% 72% at 50% 52%,rgba(8,6,5,0) 45%,rgba(8,6,5,.5))}   /* 병 고르기: 실사처럼 선반이 보이게, 왼쪽 글만 읽히게(2026-12-03) */
+#store::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;transition:opacity 1s;background:radial-gradient(ellipse 70% 72% at 50% 52%,rgba(8,6,5,0) 45%,rgba(8,6,5,.35))}   /* 실사 장면처럼 가장자리만 살짝 어둡게(2026-12-03) */
+#store.stage::before{background:linear-gradient(90deg,rgba(8,6,5,.55),rgba(8,6,5,0) 34%),radial-gradient(ellipse 70% 72% at 50% 52%,rgba(8,6,5,0) 45%,rgba(8,6,5,.5))}   /* 병 고르기: 실사처럼 선반이 보이게, 왼쪽 글만 읽히게(2026-12-03) */
 #store::after{content:"";position:absolute;inset:auto 0 0 0;height:34vh;z-index:-1;pointer-events:none;background:linear-gradient(to top,rgba(8,6,5,.75),rgba(8,6,5,0))}
 #stage{position:absolute;left:50%;top:68px;transform:translateX(-50%);text-align:center;white-space:nowrap}
 #stage i{display:block;font-style:normal;font-family:var(--latin);font-size:13px;letter-spacing:.1em;color:var(--cream2)}
@@ -78,6 +63,7 @@ body.kinds #bar nav a:hover{transition-delay:0s}
 #choices button.on{opacity:1}
 /* 지난 단계(왼쪽 아래 글자), 다음 단계(오른쪽 아래 흰 사각) */
 .side{position:absolute;bottom:7vh;display:flex;align-items:baseline;gap:10px;font-size:12px;letter-spacing:.04em}
+.side i:empty{display:none}
 .side i{font-style:normal;font-family:var(--latin);font-size:12px}
 #tprev{left:4vw;opacity:.6;transition:opacity .2s}
 #tprev:hover{opacity:1}
@@ -130,4 +116,196 @@ body.kinds #bar nav a:hover{transition-delay:0s}
   .foot{left:16px;bottom:76px;width:calc(100vw - 32px)}
   #tag,#spots.flip #tag{left:16px;right:16px;top:auto;bottom:72px;transform:none;width:auto}
   #store.tagged .foot{display:none}
+}
+
+/* ── 2026-12-14 첫 화면, 홀, 돌아온 가게, 나가는 길 ──
+   interface.css가 뒤에 오므로 더 구체적인 선택자로 덮어씀. 단추는 어느 화면에서나 왼쪽 아래 같은 자리(교수 "뭐 눌러야 돼?") */
+/* 2026-12-15 첫 장을 현재 가게와 같은 화각으로 준비해 간판과 창틀이 두 겹으로 보이지 않게 함 */
+#still{position:absolute;inset:0;z-index:-2;background:#08070a var(--gate-poster) center/cover;transition:opacity .51s ease-in-out,visibility 0s .51s}
+#still::after{content:"";position:absolute;inset:0;background:#08070a1c}
+#still.off{opacity:0;visibility:hidden}
+@media(prefers-reduced-motion:reduce){#still{transition:none}}
+html.k #still{display:none}
+
+main .hero-copy .kicker{letter-spacing:.06em;font-size:15px}
+main .hero-copy .lead{font-size:clamp(18px,1.4vw,21px);line-height:1.75;margin:14px 0 30px}
+main .hero-copy .note{margin-top:14px;font-size:14px;color:var(--paper);opacity:.78}
+/* 준비되는 동안의 문 단추: 종이색이 흐리게 있다가 준비되면 밝아지고, 글 옆 작은 불빛이 숨 쉬듯 깜박임. 누르면 글이 바뀌며 조금 밝아짐 */
+main #enter,#say .cta{min-height:54px;padding-inline:26px;font-size:16px}
+main #enter{min-width:296px;justify-content:space-between;transition:background .8s,box-shadow .3s,transform .15s}
+main #enter:active{transform:scale(.985)}
+main #enter[data-s=wait]{background:#b9ad99}
+main #enter[data-s=held]{background:#d8cab4}
+main #enter:is([data-s=wait],[data-s=held])::after{width:9px;height:9px;margin-right:6px;border-radius:50%;background:#e8822e;box-shadow:0 0 0 4px #e8822e2e,0 0 14px 3px #ff9a3d;mask:none;transform:none}
+main #enter[data-s=fail]::after{display:none}
+
+#say{display:none}
+#store[data-at]>:not(#say,.counter-labels,.counter-peek,.rack-choices),.counter-labels,.counter-peek{display:none}
+#store[data-at]::before{display:none}
+/* 글 뒤 그늘. 왼쪽 벽등까지 덮으면 불빛이 푸르죽죽해져서 첫 줄 바로 위에서 걷힘 */
+#store[data-at]::after{inset:0;height:auto;background:radial-gradient(ellipse 76% 80% at 0 100%,#0b0604e6,#0b0604cc 60%,#0b060485 76%,#0b06042a 88%,transparent 96%);transition:opacity .9s}
+#store[data-at] #say{display:block;position:absolute;left:calc(var(--edge) * 1.25);bottom:calc(13vh + 35px);width:min(24em,42vw);font:400 clamp(20px,1.5vw,22px)/1.7 var(--serif);color:var(--white);text-shadow:0 1px 14px #100905;transition:opacity .6s}
+#say .lines p{margin-top:.75em;animation:line .9s both}
+#say .lines span{display:inline-block;text-wrap:balance}
+#say .lines p:not(:last-child){opacity:.78;transition:opacity .9s}
+@keyframes line{from{opacity:0}}
+#say .acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;margin-top:30px;transition:opacity .7s}
+#say:not(.go) .acts{opacity:0;visibility:hidden}
+#say .quiet{min-height:46px;font:400 15px/1.5 var(--sans);color:var(--paper);border-bottom:1px solid var(--hair);text-shadow:inherit}
+#say .quiet:hover{color:var(--amber);border-color:currentColor}
+/* 걷는 동안에는 글도 그늘도 없음 */
+#store[data-at=walk] #say,#store[data-at=walk]::after{opacity:0}
+#store[data-at=walk] #say{visibility:hidden;transition:opacity .4s,visibility 0s .4s}
+/* 여정이 열리면(journey.css가 #store의 자식을 모두 숨김) 글과 단추가 함께 잦아듦 */
+body.journey #store[data-at] #say{transition:opacity .3s,visibility 0s .3s}
+@media(max-width:900px){
+ /* 글은 왼쪽으로 붙으므로 오른쪽 여백을 4vw만 둠: 폭 360px에서 한 문장이 한 줄에 들어감 */
+ main #hero .hero-copy{width:89vw}
+ main .hero-copy .lead{font-size:17px;margin:10px 0 24px}
+ main #enter,#say .cta{min-height:50px;padding-inline:20px;font-size:15px}
+ main #enter{min-width:272px}
+ #store[data-at] #say{left:7vw;right:4vw;width:auto;bottom:calc(max(9dvh,34px) + 35px);font-size:17px;line-height:1.65}
+ #say .acts{margin-top:22px;gap:8px 24px}
+ /* 세로 화면은 장면이 위, 글이 아래 */
+ #store[data-at]::after{background:linear-gradient(0deg,#0b0604f2,#0b0604d9 34%,#0b060499 50%,transparent 64%)}
+}
+/* 주소창이 보이는 작은 휴대폰(세로): 셋째 줄이 나오면 첫 줄은 걷혀, 불이 켜진 병을 가리지 않음 */
+@media(max-width:599px) and (max-height:600px){#say .lines p:nth-last-child(n+3){opacity:0}}
+/* 가로로 든 휴대폰. 세로 화면은 주소창 때문에 낮아져도 위의 배치를 그대로 씀 */
+@media(orientation:landscape) and (max-height:600px){
+ #store[data-at] #say{right:auto;width:min(24em,50vw);bottom:calc(8vh + 35px)}
+ #say .lines p{margin-top:.4em}
+ #say .acts{margin-top:14px}
+ #store[data-at]::after{background:linear-gradient(90deg,#0b0604e6,#0b0604a8 34%,transparent 62%)}
+}
+/* 2026-12-15 낮은 가로 창에서도 인사말이 선반에 묻히거나 상단 소리 단추에 닿지 않게 함. */
+@media(orientation:landscape) and (max-height:370px){
+  main .hero-copy .kicker{font-size:13px}
+  main .hero-copy .logo{font-size:29px;line-height:1.16}
+  main .hero-copy .lead{font-size:15px;line-height:1.55;margin:8px 0 14px}
+  main .hero-copy .note{margin-top:8px;font-size:13px}
+  main #enter,#say .cta{min-height:44px;padding:8px 16px;font-size:14px}
+  #store[data-at] #say{left:5vw;width:clamp(284px,52vw,360px);bottom:calc(8vh + 29px);font-size:14px;line-height:1.5}
+  #store[data-at]::after{background:linear-gradient(90deg,#0b0604f5,#0b0604bb 35%,transparent 70%)}
+  #say .acts{margin-top:10px}
+  #say .quiet{font-size:13px}
+}
+
+
+/* 2026-12-16 테이블 위에 세운 작은 종이는 마우스, 터치, 키보드로 가까이 읽을 수 있음. */
+body:not(.journey) #store[data-at=back] .counter-labels,
+body:not(.journey) #store[data-at=back] .counter-peek{display:block}
+.counter-labels{position:absolute;inset:0;pointer-events:none}
+.counter-mark{position:absolute;top:0;left:0;height:clamp(42px,6.7vh,72px);pointer-events:auto;cursor:zoom-in;border-radius:4px}
+.counter-mark:disabled{pointer-events:none}
+.counter-mark[aria-expanded=true]{cursor:zoom-out}
+#store[data-at=back] #say{z-index:2;overflow-wrap:anywhere}
+#say .lines span{max-width:100%}
+.counter-peek{position:absolute;inset:0 auto auto 0;z-index:3;width:clamp(184px,17vw,260px);pointer-events:none;opacity:0;transition:opacity .23s;
+ text-align:center;background:linear-gradient(#fff0d8 2%,#ecd6b5 8%,#f6e4c9 32%,#ebd1a9 98%,#c69461);color:#412a18;
+ box-shadow:0 1px 0 #936138,0 7px 14px #25130271,0 18px 38px #1d0f066b;padding:15px 16px 19px;border-radius:1px}
+.counter-peek.show{opacity:1}
+.counter-peek span{display:flex;align-items:center;justify-content:center;gap:9px;color:#825630;font:500 14px/1.4 var(--serif)}
+.counter-peek span::before,.counter-peek span::after{content:"";height:1px;background:#ad77497a;flex:1}
+.counter-peek b{display:block;margin-top:7px;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;font:500 clamp(16px,1.24vw,20px)/1.45 var(--serif)}
+@media(max-height:440px){
+ .counter-peek{width:178px;padding:8px 12px 10px}
+ .counter-peek b{font-size:15px;margin-top:4px}
+ .counter-peek span{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.counter-peek{transition:none}}
+
+#store[data-at=back] #say .unspaced span{word-break:normal;text-wrap:balance}
+
+/* 2026-12-16 창가와 카운터에 시선을 남기고, 움직임의 의미는 기존 라이브 영역을 통해서도 전달한다. */
+#hero .hero-copy :is(.kicker,.lead,.note),#store[data-at] #say .lines{
+  position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;pointer-events:none;
+  margin:0;padding:0;white-space:nowrap;top:0;left:0}
+main #hero .logo{margin:0 0 clamp(14px,3.35dvh,38px);text-wrap:balance}
+main #hero::after{
+  background:radial-gradient(ellipse 49% 51% at 10% 88%,#0d0805bf,transparent),linear-gradient(0deg,#0d080573,transparent 43%),linear-gradient(#0b080742,transparent 23%)}
+html:not(.no-3d) main #enter{min-width:min(100%,clamp(208px,17vw,266px))}
+html:not(.no-3d) main #hero .hero-copy{bottom:clamp(48px,11.9dvh,154px)}
+#store[data-at] #say{bottom:clamp(48px,11.9dvh,154px)}
+#store[data-at] #say .acts{margin:0}
+#store[data-at]::after{background:radial-gradient(ellipse 54% 41% at 6% 102%,#0b0604cc,#0b060474 43%,#0b060420 79%,transparent),
+ linear-gradient(0deg,#0b06044b,transparent 20%),linear-gradient(#08050749,transparent 20%)}
+@media(max-width:810px) and (orientation:portrait){
+  html:not(.no-3d) main #hero .hero-copy,#store[data-at] #say{bottom:calc(max(6.4dvh,34px) + env(safe-area-inset-bottom))}
+  main #hero::after{background:linear-gradient(#0d08055c,transparent 25%,transparent 54%,#0c07045e 69%,#0d0805cf)}
+  #store[data-at]::after{background:linear-gradient(#0e090649,transparent 20%,transparent 69%,#0b0604a3 94%,#0b0604d4)}
+}
+@media(max-height:600px) and (orientation:landscape){
+  html:not(.no-3d) main #hero .hero-copy,#store[data-at] #say{bottom:calc(6.5dvh + env(safe-area-inset-bottom))}
+  html:not(.no-3d) main #hero .logo{margin-bottom:13px}
+}
+
+/* 선반 칸의 빛이 가리킨 병을 보여 준다. 키보드에서는 초점 위치도 남긴다. */
+.rack-choices{position:absolute;inset:0;pointer-events:none;display:none}
+#store[data-at=hall]:not([inert]) .rack-choices.ready{display:block}
+.rack-jar{display:block;position:absolute;left:0;top:0;appearance:none;padding:0;margin:0;
+  pointer-events:auto;touch-action:none;cursor:pointer;min-width:0;min-height:0;
+  background:none;border:0;border-radius:3px;-webkit-tap-highlight-color:transparent;outline:none}
+.rack-jar[hidden]{display:none}
+.rack-jar:focus-visible{outline:1.5px solid #ffebc1;outline-offset:-2px;box-shadow:0 0 0 2px #48270d,inset 0 0 8px #51331075}
+@media(forced-colors:active){.rack-jar:focus-visible{outline:3px solid Highlight}}
+
+/* 정지 화면도 촬영한 문짝의 실제 너비와 손잡이 높이를 따른다. */
+#firstDoor{
+  --unit:max(.03125vw,.11111111dvh);
+  position:absolute;pointer-events:auto;touch-action:none;cursor:pointer;
+  left:calc(50% - 151 * var(--unit));top:calc(50% - 59 * var(--unit));
+  width:max(44px,129 * var(--unit));height:calc(298 * var(--unit));
+  background:radial-gradient(ellipse 16% 35% at 84.5% 57%,#ffce88a8,transparent);
+  opacity:0;mix-blend-mode:screen;transition:opacity .22s
+}
+#firstDoor.pressed{opacity:.98}
+html.k #firstDoor{display:none}
+.no-3d #still::after{background:#08070a1c}
+@media(hover:hover){#firstDoor:hover{opacity:.79}}
+@media(max-aspect-ratio:799/1000), (aspect-ratio < 4/5){
+  #firstDoor{
+    --unit:max(.13908206vw,.11111111dvh);
+    left:calc(50% - 59.5 * var(--unit));top:calc(50% - 39 * var(--unit));
+    width:max(44px,85 * var(--unit));height:calc(196 * var(--unit))}}
+@media(prefers-reduced-motion:reduce){#firstDoor{transition:none}}
+
+/* 2026-12-16 종이를 누르면 한 번 더 펼칠 수 있는 작은 화살표가 생긴다. */
+#store .counter-peek.pinned{padding-right:51px;width:min(calc(100vw - 20px),clamp(219px,19vw,294px))}
+.counter-peek.pinned .counter-recall{
+  position:absolute;inset:0;width:100%;height:100%;cursor:pointer;
+  background:none;color:#684625;pointer-events:auto;border:none;padding:0;
+}
+.counter-recall::after{
+  content:"";position:absolute;right:15px;top:calc(50% - 9px);width:25px;height:18px;
+  background:currentColor;mask:var(--arrow) center/contain no-repeat;
+  -webkit-mask:var(--arrow) center/contain no-repeat
+}
+.counter-recall:is(:hover,:focus-visible){color:#411904;box-shadow:inset 0 0 0 1px #64351270}
+.counter-recall:focus-visible{outline:2px solid #fff8ec;outline-offset:4px}
+@media(prefers-reduced-motion:no-preference){
+  .counter-recall::after{transition:transform .22s}
+  .counter-recall:hover::after{transform:translateX(3px)}
+}
+
+/* 2026-12-16 작은 화면에서 뒷자리의 홈과 앞자리의 종이가 가까워도 물체 한가운데를 먼저 받는다. */
+.counter-labels{isolation:isolate}
+#store .counter-mark{overflow:visible;touch-action:manipulation}
+.counter-mark span{position:absolute;display:block;border-radius:50%;cursor:inherit;z-index:1}
+.counter-mark .counter-pool{z-index:2}
+.counter-mark .counter-paper{z-index:3;left:10%;top:50%;width:80%;height:30%;transform:translateY(-50%)}
+.counter-grain{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;border-radius:inherit}
+#store .counter-peek span::before,#store .counter-peek span::after{
+  --pin:3.5px;height:7px;min-width:7px;
+  background:radial-gradient(circle at var(--pin) 50%,#502e13 0 1.06px,#ffe8ad 1.4px,#c4853c 2px,#71411c 2.8px,#fff5dd84 3.33px,transparent 3.5px),
+    linear-gradient(#81532372,#81532372) center/100% 1px no-repeat
+}
+#store .counter-peek span::after{--pin:calc(100% - 3.5px)}
+@media(prefers-reduced-motion:no-preference){
+  .counter-peek{transform-origin:var(--hinge,50%) 100%;scale:.94;transition:opacity .15s,scale .21s ease-out}
+  .counter-peek.show{scale:1}
+}
+@media(max-height:440px) and (orientation:landscape){
+  #store .counter-peek.pinned{width:clamp(176px,35vw,219px);padding-right:43px}
+  .counter-recall::after{right:10px;width:23px}
 }

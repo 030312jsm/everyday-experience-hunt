@@ -2,31 +2,108 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23211510'/%3E%3Ctext x='5' y='22' font-size='26' fill='%23efe5d4'%3Em%3C/text%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>mori · 촉감 바에 들어가기</title>
-<meta name="description" content="밤의 촉감 바 mori에 들어가 병을 고르고, 기계에 올리고, 병을 열어 손끝으로 만져 보는 3D 체험.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400&family=Hahmlet:wght@300..700&family=IBM+Plex+Sans+KR:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="journey.css"><!-- 2026-12-04 홀 다음 공간 여정(journey.js) -->
-<!-- 주소에 촉감(?k=)이 있으면 가게 첫 화면을 건너뜀: 불러오는 동안 어둡게 덮어 두었다가 준비되면 걷힘(촉감 사이를 넘어갈 때 첫 화면이 번쩍 보이지 않게) -->
-<style>html.k body::after{content:"";position:fixed;inset:0;z-index:99;background:#08070a;transition:opacity .4s}html.k.in body::after{opacity:0;pointer-events:none}html.noveil body::after{display:none}</style>
-<script>if (/[?&]k=(cloud|wave|moss|blanket|pool)/.test(location.search)) document.documentElement.className = 'k';</script>   <!-- 2026-12-03 이불·달그늘이 빠져 있어 그 병으로 바꾸면 첫 화면이 보였음 -->
+<title>mori, 촉감을 보관하는 가게</title>
+<meta name="description" content="누군가 남기고 간 손길을 병에 담아 둔 밤의 작은 가게. 병을 하나 골라 열고 손으로 만져 보세요.">
+<!-- 2026-12-15 외부 응답을 기다리느라 간판만 오래 남는 경우를 피하려고 기존 글꼴과 3D 모듈을 함께 실음 -->
+<!-- 2026-12-15 Firefox도 three 경로를 찾도록 모듈 사전 로딩보다 먼저 선언 -->
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three": "./assets/vendor/three/three.module.min.js",
+  "three/addons/": "./assets/vendor/three/jsm/"
 } }
 </script>
+<link rel="preload" as="font" href="assets/vendor/hahmlet/Hahmlet.woff2" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/vendor/fonts.css">
+<link rel="modulepreload" href="assets/vendor/three/three.module.min.js">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="journey.css"><!-- 2026-12-04 홀 다음 공간 여정(journey.js) -->
+<link rel="stylesheet" href="interface.css"><!-- 2026-12-12 가게와 촉감 화면의 공통 디자인 -->
+<!-- 주소에 촉감이 있으면(?k= 촉감 화면, ?pick= 그 병 앞, ?back= 돌아온 가게) 첫 화면을 건너뜀: 준비될 때까지 어둡게 덮고 가운데에 조용한 한 줄을 둠.
+     html.k면 덮개가 있고 html.in이면 걷힘. 촉감 화면에서는 style.css가 꺼지므로 모양을 여기에 적음 -->
+<style>
+#veil{display:none;position:fixed;inset:0;z-index:99;place-items:center;background:#08070a;color:#f6e9d2;font:400 clamp(17px,1.4vw,20px)/1.8 Hahmlet,"Noto Serif KR",serif;transition:opacity .35s,visibility 0s}
+html.k #veil{display:grid}
+html.in #veil{pointer-events:none;opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s}
+#veil p,#enter:is([data-s=wait],[data-s=held])::after{animation:breathe 2.6s ease-in-out infinite}
+#veil.fail p,#veil:not(.fail) button{display:none}
+#veil.fail{background:linear-gradient(#130b08a8,#100805df 48%,#0d0705c9),url('img/hero3d.webp') 50% 50% / cover}
+#veil.fail::before{content:'가게를 열지 못했어요.';position:absolute;bottom:calc(50% + 48px);text-shadow:0 1px 8px #120803}
+/* 2026-12-15 전체 묶음의 미리보기가 있을 때만 다시 불러오기 옆에 우회로를 둠 */
+#photoVisit{display:none;font:400 15px/1.5 "IBM Plex Sans KR",sans-serif;color:#fae5c5;text-underline-offset:5px;text-decoration:underline}
+#enter[data-s=fail]:has(~#photoVisit)~.note{display:none}
+#enter[data-s=fail]~#photoVisit{display:block;width:max-content;padding-block:11px}
+#bar #photoVisit{display:inline-flex;align-items:center;justify-content:center;margin-left:auto;order:1;min-height:44px;color:#ffdfab;font-size:13px}
+#bar:has(#photoVisit) #mute{margin-left:clamp(12px,2.5vw,36px)}
+@media(max-width:380px){#bar #photoVisit{font-size:12px}#bar:has(#photoVisit) #mute{margin-left:8px}}
+#veil #photoVisit{position:absolute;top:calc(50% + 36px);display:block;padding:12px}
+/* 2026-12-16 편지에서 카운터로 돌아가는 동안 같은 가게를 이름표 뒤에 둔다. */
+html.k #veil[data-place]:not(.fail){
+  isolation:isolate;overflow:hidden;
+  background:radial-gradient(ellipse at 53% 47%,#452818 0%,#241209 52%,#130904 95%)
+}
+html.k #veil[data-place]:not(.fail)::before,html.k #veil[data-place]:not(.fail)::after{
+  content:"";position:absolute;inset:-32px;pointer-events:none;z-index:-2
+}
+html.k #veil[data-place]:not(.fail)::before{
+  background:var(--home) 50%/cover no-repeat;opacity:.51;
+  filter:blur(clamp(9px,1.27vw,23px)) saturate(.88);transform:scale(1.04)
+}
+html.k #veil[data-place]:not(.fail)::after{
+  z-index:-1;background:radial-gradient(ellipse 65% 70% at 51% 60%,#13080413,#1108048f 93%),
+    linear-gradient(#130b065c,#15080317 48%,#10080375)
+}
+#veil[data-place=back]{--home:url("img/light/return.jpg")}
+#veil[data-place=pick]{--home:url("img/light/shelf.jpg")}
+/* 첫 대문으로 바로 이어지도록 입구 대기 사진과 같은 밝기와 배율로 덮는다. */
+/* 같은 사진을 출구에서 다시 들어올 때와 입구의 첫 장에 사용한다. */
+:root{
+  --gate-dark:url("img/light/gate-before.webp");
+  --gate-lit:url("img/hero3d.webp?front=1217e");
+  --gate-poster:var(--gate-dark)
+}
+@media (max-aspect-ratio:799/1000), (aspect-ratio < 4/5){
+  :root{--gate-dark:url("img/light/gate-before_tall.webp");--gate-lit:url("img/hero3d_tall.webp?front=1217e")}
+}
+:root.no-3d{--gate-poster:var(--gate-lit)}
+@media(prefers-reduced-motion:reduce){:root{--gate-poster:var(--gate-lit)}}
+#veil[data-place=front]{--home:var(--gate-poster)}
+html.k #veil[data-place=front]:not(.fail)::before{inset:0;filter:none;transform:none;opacity:1}
+html.k #veil[data-place=front]:not(.fail)::after{inset:0;background:#08070a1c}
+/* 공간을 여는 데 실패하면 붙어 온 종이가 복구 안내와 단추를 가리지 않게 한다. */
+html.k:not(.in) body:has(#veil.fail) #nametag.mid{visibility:hidden!important;pointer-events:none}
+html.k #veil.fail:is([data-place=back],[data-place=pick]),html.k #veil.fail:is([data-place=back],[data-place=pick]):has(~#nametag.mid){
+  background:linear-gradient(#130904d1,#100805e3 48%,#130a05d9),var(--home) 50%/cover no-repeat
+}
+#veil[data-place]:not(.fail):has(~#nametag.mid) p{opacity:0;animation:none}
+#veil[data-place]:not(.fail) p{text-shadow:0 2px 12px #1d0c04}
+@media(max-aspect-ratio:4/5){#veil[data-place=back]{--home:url("img/light/return-tall.jpg")}}
+@media(prefers-reduced-motion:no-preference){
+  html.k.in #veil[data-place]:not(.fail)::before{
+    filter:blur(3px);opacity:.83;transform:scale(1);transition:filter .515s ease-out,opacity .47s,transform .65s ease-out
+  }
+}
+
+/* 2026-12-16 3D를 지원하지 않을 때는 바로 열 수 있는 가게를 앞에 둠. */
+.no-3d #bar #mute,.no-3d .hero-copy .note{display:none}
+.no-3d .hero-copy .lead{max-width:23em;text-wrap:balance}
+.no-3d #photoVisit.cta{display:flex;align-items:center;justify-content:space-between;width:min(100%,282px);min-height:52px;padding:12px 22px;color:#291b12;background:#f6e9d2;text-decoration:none}
+.no-3d #enter[data-s=fail],.no-3d #veil button{background:none;box-shadow:none;color:#fff0db;text-decoration:underline;text-underline-offset:6px;justify-content:flex-start;font:400 14px/1.5 var(--sans);padding-inline:0;min-width:auto;min-height:44px;margin-top:7px}
+.no-3d #veil button::after{display:none}
+.no-3d #veil.fail::before{content:'3D 없이도 이어갈 수 있어요.'}
+.software-3d #veil.fail::before{content:'이 기기에서는 3D가 느릴 수 있어요.';font-size:clamp(14px,3.8vw,18px)}
+.no-3d #veil #photoVisit{position:static;display:flex;padding:12px 22px}
+.no-3d #veil button{position:absolute;top:calc(50% + 25px)}
+@keyframes breathe{50%{opacity:.38}}
+@media(prefers-reduced-motion:reduce){#veil p,#enter::after{animation:none!important}}
+</style>
+<script>if (/[?&](k|pick|back)=(cloud|wave|moss|blanket|pool)/.test(location.search)) document.documentElement.className = 'k';</script>   <!-- 2026-12-03 이불·달그늘이 빠져 있어 그 병으로 바꾸면 첫 화면이 보였음 -->
 </head>
 <body>
 <canvas id="gl"></canvas>
-<!-- 실사 장면(Higgsfield): 첫 화면~05 인식까지 사진, 단계 사이는 영상. 06 손을 넣어 느끼기부터 3D(site.js realStep) -->
-<div id="real" class="off" aria-hidden="true"><div class="cam"><img class="base" src="img/store/hero.webp" alt=""><video class="f" data-n="0" src="img/store/in0.mp4" muted playsinline preload="none"></video><video class="f" data-n="1" src="img/store/in1.mp4" muted playsinline preload="none"></video><video class="f" data-n="2" src="img/store/in2.mp4" muted playsinline preload="none"></video><video class="f" data-n="3" src="img/store/in3.mp4" muted playsinline preload="none"></video><video class="f" data-n="3" data-k="wave" src="img/store/in3_wave.mp4" muted playsinline preload="none"></video><video class="f" data-n="4" data-k="wave" src="img/store/in4_wave.mp4" muted playsinline preload="none"></video><video class="b" data-n="1" src="img/store/in1r.mp4" muted playsinline preload="none"></video><video class="b" data-n="2" src="img/store/in2r.mp4" muted playsinline preload="none"></video><video class="b" data-n="3" src="img/store/in3r.mp4" muted playsinline preload="none"></video><video class="b" data-n="3" data-k="wave" src="img/store/in3r_wave.mp4" muted playsinline preload="none"></video><video class="b" data-n="4" data-k="wave" src="img/store/in4r_wave.mp4" muted playsinline preload="none"></video><img class="top" alt=""></div></div>
-
 <header id="bar">
-  <a href="./" class="mark">mori</a>
+  <a href="./" class="mark" aria-label="mori, 이름표를 비우고 처음으로" title="이름표를 비우고 처음으로">mori</a>
   <nav aria-label="촉감 바로 가기">
     <a href="./?k=moss">No. 03 이끼</a><a href="./?k=wave">No. 07 파도</a><a href="./?k=blanket">No. 09 이불</a><a href="./?k=cloud">No. 13 구름</a><a href="./?k=pool">No. 14 달그늘</a>
   </nav>
@@ -34,13 +111,17 @@
 </header>
 
 <main>
+  <!-- 2026-12-14 3D가 준비되기 전에 깔아 두는 첫 화면 그림(지금 3D를 찍은 것). 불 꺼진 듯 어둡다가 준비되면 3D로 겹쳐지며 밝아짐 -->
+  <div id="still"></div>
   <section id="hero">
+    <span id="firstDoor" aria-hidden="true"></span>
     <div class="hero-copy">
-      <h1 class="logo">mori</h1>
-      <p class="kicker">THE TACTILE ARCHIVE</p>
-      <p class="lead">도시의 밤, 병에 담긴 촉감을<br>손끝으로 꺼내 보는 촉감 바</p>
+      <p class="kicker">촉감을 보관하는 가게</p>
+      <h1 class="logo">손끝에 남은 온기</h1>
+      <p class="lead">종일 차가운 화면만 만진 손을 위한 가게예요.<br>병을 하나 골라 열고, 손으로 만져 보세요.</p>
+      <button id="enter" class="cta" type="button" data-s="wait"><span aria-live="polite">가게 불을 켜고 있어요</span></button>
+      <p class="note">소리를 켜 두시면 더 좋아요.</p>
     </div>
-    <button id="enter" class="cta" type="button">가게에 들어가기</button>
   </section>
 
   <section id="store" hidden>
@@ -56,11 +137,231 @@
       <p id="hint" hidden></p>
     </div>
     <p id="count"></p>
+    <!-- 2026-12-14 맞이하는 말, 돌아온 가게, 나가는 길(site.js). 이 위의 것들은 예전 3D 흐름(?journey=0)에서만 보임 -->
+    <div id="say"><div class="lines" aria-live="polite"></div><div class="acts"><button class="cta" type="button"></button><button class="quiet" type="button"></button></div></div>
     <div id="spots"><button id="spot" type="button"><span></span></button><div id="tag"><small></small><i></i><b></b><p></p><div class="acts"></div></div></div>
   </section>
 </main>
 
+<div id="veil" role="status"><p></p><button class="cta" type="button">다시 불러오기</button></div>
+
+<script>
+(() => {
+  // 돌아오는 문서의 첫 프레임이 검은색으로 비지 않도록, 소리를 불러오기 전에 덮개와 종이를 함께 둔다.
+  if (!document.documentElement.classList.contains('k')) return;
+  const kind = /[?&](k|pick|back)=/.exec(location.search)?.[1];
+  if (kind !== 'pick' && kind !== 'back') return;
+  document.getElementById('veil').dataset.place=kind;
+  // 2026-12-14 돌아가는 동안 덮개 가운데에 걸려 있는 이름표: 촉감 화면(touch.js back)이 떠나며 남긴 글(last). 가게에서는 홈으로 떨어지고(site.js land) 병 앞에서는 덮개와 함께 걷힘
+  try {
+    // 2026-12-16 다른 병을 주소로 바로 연 경우 방금 봤던 병의 이름표가 대신 나오지 않게 함.
+    const record = JSON.parse(sessionStorage.getItem('mori-visit') || '{}'), q = new URLSearchParams(location.search);
+    const t = record.lastId === (q.get('pick') || q.get('back')) && record.last, el = document.createElement('div');
+    if (typeof t === 'string' && t) { el.id = 'nametag'; el.className = 'mid' + (t.length > 10 ? ' long' : ''); el.append(Object.assign(document.createElement('b'), { textContent: t })); document.body.append(el); }
+  } catch { /* 저장소를 못 쓰면 글만 */ }
+})();
+</script>
 <script src="bgm.js"></script>
-<script type="module" src="site.js"></script>
+<script>
+// 2026-12-14 첫 화면의 문 단추와 덮개. store.js가 준비되기까지 몇 초 걸려 그동안의 누름이 버려지던 것(교수 "왜 안 눌러져?")을 고침:
+// 누름을 기억해 두었다가 준비되는 순간 들어가고, 25초가 지나거나 파일을 못 받으면 다시 부르는 단추로 바뀜(늦게라도 준비되면 문 단추로 돌아옴).
+// 소리 끄기와 브금도 여기서 맡아 모듈이 오기 전부터 눌림
+(() => {
+  const $ = (id) => document.getElementById(id), root = document.documentElement, hero = $('hero'), b = $('enter'), veil = $('veil'), mute = $('mute');
+  const SAY = { wait: '가게 불을 켜고 있어요', held: '불이 켜지면 바로 들어갈게요', ready: '문 열고 들어가기', fail: '다시 불러오기' };
+  const VEIL = { k: '병을 여는 중이에요', pick: '병 앞으로 돌아가는 중이에요', back: '가게로 돌아가는 중이에요' };
+  const set = (s) => { b.dataset.s = s; b.firstChild.textContent = SAY[s]; };
+  // 2026-12-16 교실 PC에서 느리더라도 입장 선택을 가로채지 않음. 같은 병으로 가는 가벼운 길만 하나 더 엶.
+  let offered = false;
+  const link = document.createElement('a');
+  link.id='photoVisit';
+  // 선반을 준비하는 동안에도, 처음 보이는 사진의 유리문을 누르면 입장을 기억한다.
+  const pane = $('firstDoor');
+  // 2026-12-16 안쪽으로 밀거나 왼쪽 경첩 쪽으로 끌기. 얕은 터치와 방향을 되돌린 손을 구분한다.
+  function doorPush(hand,e) {
+    const x=hand.x-e.clientX,y=hand.y-e.clientY;
+    const distance=Math.hypot(x,y);
+    hand.max=Math.max(hand.max||0,distance);
+    // 2026-12-16 화면이 넓어도 문을 충분히 민 손이 힘없이 돌아오지 않게 한다.
+    const length=Math.min(82,Math.max(61,Math.min(innerWidth,innerHeight)*.115));
+    const push=Math.max(x,y, .73*(x+y))-.62*Math.max(-x,-y,0);
+    const amount=Math.max(0,Math.min(1,(push-7)/(length-7)));
+    return {amount, tap:hand.max<=14, open:amount>=.63};
+  }
+  let latch = null;
+  function unhook() {
+    latch = null; pane.classList.remove('pressed');
+    if ($('still')?.classList.contains('off')) pane.hidden = true;
+  }
+  pane.onpointerdown = e => {
+    if (!e.isPrimary || e.button!==0 || latch || b.disabled) return;
+    latch={id:e.pointerId,x:e.clientX,y:e.clientY};
+    pane.setPointerCapture(e.pointerId);pane.classList.add('pressed');
+  };
+  pane.onpointermove=e=>{
+    if(latch?.id===e.pointerId) doorPush(latch,e);
+  };
+  pane.onpointercancel=pane.onlostpointercapture=e=>{if(latch?.id===e.pointerId) unhook();};
+  addEventListener('resize',unhook);
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&latch) unhook();});
+  pane.onpointerup=e=>{
+    if (latch?.id!==e.pointerId) return;
+    const {tap,open}=doorPush(latch,e);
+    unhook();
+    if(!(tap || open) || b.disabled || hero.hidden) return;
+    if(root.classList.contains('no-3d') && link.isConnected) {
+      const u=new URL(link.href);
+      u.searchParams.set('scene','entry');
+      location.assign(u.href);
+    } else if (b.dataset.s==='fail' && link.isConnected) link.click();
+    else b.click();
+  };
+  addEventListener('blur',unhook);
+
+  function offer() {
+    if (location.protocol === 'file:') return;
+    offered = true;
+    const u = new URL('light.html', document.baseURI);
+    const q = new URLSearchParams(location.search);
+    const id = q.get('pick') || q.get('k') || q.get('back');
+    if (['moss','wave','blanket','cloud','pool'].includes(id)) {
+      u.searchParams.set('pick', id);
+      if (q.has('k')) u.searchParams.set('scene','feel');
+      if (q.has('back')) u.searchParams.set('scene','back');
+    } else if (hero.hidden) u.searchParams.set('scene','near');
+    if (root.classList.contains('no-3d')) u.searchParams.set('light',root.classList.contains('software-3d')?'slow':'1');
+    link.href = u.href;
+    const covered = root.classList.contains('k') && !root.classList.contains('in');
+    const failed = b.dataset.s === 'fail';
+    link.textContent = covered || failed ? '3D 없이 가게와 병 둘러보기 ↗' : '가볍게 보기';
+    if (root.classList.contains('no-3d')) {
+      link.className = 'cta';
+      link.textContent = covered ? '가볍게 이어 보기' : '가볍게 들어가기';
+      if (covered) veil.insertBefore(link,veil.querySelector('button'));
+      else b.before(link);
+      return;
+    }
+    if (covered) veil.append(link);
+    else if (failed && !hero.hidden) b.parentElement.append(link);
+    else if ($('bar')) $('bar').insertBefore(link, $('mute'));
+  }
+  function fail() {
+    if (hero.hidden) { root.classList.add('k'); root.classList.remove('in'); }
+    set('fail'); veil.classList.add('fail'); offer();
+  }
+  const showLight = setTimeout(offer, 7500);
+  $('gl').addEventListener('webglcontextlost', fail);
+  // 2026-12-16 모델 수신과 재질 준비를 합쳐 25초가 넘더라도 지금 진행 중이면 입장 예약을 잊지 않는다.
+  let late = setTimeout(fail, 25000);
+  function loading() {
+    clearTimeout(checkCode);
+    if (go || b.dataset.s==='fail') return;
+    clearTimeout(late);
+    late=setTimeout(fail,25000);
+  }
+  // 가게 모듈을 가져오지 못하면 브라우저가 그 실패를 현재 문서 안에서 재사용한다.
+  // 요청을 하나 더 보내는 대신 같은 방문의 문서를 한 번 새로 연다. 주소와 기존 기록은 유지한다.
+  const tried=history.state?.moriLoad;
+  if (tried==='pressed' && !root.classList.contains('k')) set('held');
+  function retryEntry() {
+    if (tried || history.state?.moriLoad || location.protocol==='file:' || b.dataset.s==='fail') return false;
+    try {
+      history.replaceState({...history.state,moriLoad:b.dataset.s==='held'?'pressed':'once'},'');
+      location.reload();
+      return true;
+    } catch { return false; }
+  }
+  function finishRetry() {
+    if (!history.state?.moriLoad) return;
+    try {
+      const {moriLoad,...rest}=history.state;
+      history.replaceState(Object.keys(rest).length?rest:null,'');
+    } catch { /* 새 이동에서 자연히 지워진다 */ }
+  }
+  function moduleFailed(error) {
+    const missing=error?.name==='TypeError' &&
+      (!performance.getEntriesByName('mori-code').length || /fetch dynamically imported module|loading dynamically imported module|importing a module script failed/i.test(error.message));
+    if (missing && retryEntry()) return;
+    fail(); console.error(error);
+  }
+  // 2026-12-17 가게가 이미 응답했다면 성능 기록이 비어도 입장 중에 새로고침하지 않는다.
+  const checkCode=setTimeout(() => {
+    if (!go && !performance.getEntriesByName('mori-code').length) retryEntry();
+  }, 8000);
+  let go;
+  window.moriDoor = {
+    fail, offer, loading, moduleFailed, push:doorPush,
+    basic(software) {
+      clearTimeout(late); clearTimeout(showLight);
+      removeEventListener('error', fail); removeEventListener('unhandledrejection', fail);
+      root.classList.add('no-3d');
+      if (software) root.classList.add('software-3d');
+      document.querySelector('.hero-copy .lead').textContent=software
+        ? '이 기기에서는 3D가 느릴 수 있어요. 미리 담은 풍경과 편지를 만나 보세요.'
+        : '3D 없이도 병을 골라 미리 담은 풍경과 편지를 만날 수 있어요.';
+      fail();
+      if (root.classList.contains('k')) {
+        document.querySelector('main').inert=true; $('bar').inert=true;
+      }
+      if (software) {
+        const full = () => {
+          const url=new URL(location.href);
+          url.searchParams.set('render','3d'); location.replace(url.href);
+        };
+        b.firstChild.textContent=veil.querySelector('button').textContent='3D로 열어 보기';
+        b.onclick=veil.querySelector('button').onclick=full;
+      }
+    },
+    ready(enter) {                                                                 // 들어갈 수 있게 됨(enter: 들어가는 일)
+      clearTimeout(showLight); clearTimeout(late); removeEventListener('error', fail); removeEventListener('unhandledrejection', fail);
+      clearTimeout(checkCode); finishRetry();
+      go = enter; $('still')?.classList.add('off'); if (!latch) pane.hidden = true;
+      if (b.dataset.s === 'held') { b.disabled = true; setTimeout(go, 700); }       // 눌러 두셨으면 불이 켜지는 걸 보고 저절로
+      else set('ready');
+      if (offered) offer();
+    },
+    veil(kind) {
+      if (kind==='back' || kind==='pick' || kind==='front') veil.dataset.place=kind; else delete veil.dataset.place;
+      veil.firstChild.textContent=VEIL[kind]||''; veil.classList.remove('fail');
+      root.classList.add('k'); root.classList.remove('in');
+    },   // 덮개를 올림: 'k' 'pick' 'back'
+    lift() {                                                                       // 글과 함께 걷음
+      root.classList.add('k', 'in');
+      if (offered) offer();
+      setTimeout(() => document.querySelector('#nametag.mid:not(.cut)')?.remove(), 700);
+    },
+  };
+  if (root.classList.contains('k')) moriDoor.veil(/[?&](k|pick|back)=/.exec(location.search)[1]);
+  b.onclick = () => {
+    const s = b.dataset.s;
+    if (s === 'fail') location.reload(); else if (s === 'wait') set('held'); else if (s === 'ready') { b.disabled = true; go(); }
+  };
+  veil.querySelector('button').onclick = () => location.reload();
+  addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.repeat && e.target === document.body && !hero.hidden) (root.classList.contains('no-3d') ? link : b).click(); });
+  addEventListener('error', fail); addEventListener('unhandledrejection', fail);
+  for (const t of ['click', 'keydown']) addEventListener(t, () => { if (!root.classList.contains('no-3d')) moriBgm.start(); }, true);   // 첫 누름에서 브금. 이미 틀었으면 그대로
+  const showMute = () => { mute.textContent = moriBgm.muted ? '소리 켜기' : '소리 끄기'; mute.dataset.label = mute.textContent; mute.setAttribute('aria-pressed', moriBgm.muted); };
+  mute.onclick = () => { moriBgm.mute(!moriBgm.muted); showMute(); }; showMute();
+})();
+</script>
+<script type="module">
+  // 2026-12-16 같은 캔버스에서 지원 여부를 먼저 확인함. 3D가 없어도 이름표와 편지는 쓸 수 있게 함.
+  // Three r160이 쓰는 속성으로 한 번만 만들고 가게에서 같은 컨텍스트를 이어 씀.
+  const canvas = document.getElementById('gl');
+  let gl;
+  try { gl = canvas.getContext('webgl2', {alpha:true, stencil:true, antialias:true, powerPreference:'high-performance'}); }
+  catch { /* 3D를 끈 브라우저 */ }
+  // 2026-12-16 소프트웨어 렌더링은 첫 셰이더를 기다리는 사이 가벼운 길도 수십 초 멎을 수 있음.
+  // 브라우저가 공개한 소프트웨어 종류만 이 자리에서 구별하고 장치 이름을 저장하거나 보내지 않음.
+  let software=false;
+  try {
+    const info=gl?.getExtension('WEBGL_debug_renderer_info');
+    if (info) software=/swiftshader|llvmpipe|softpipe|software rasterizer|basic render driver|lavapipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+  } catch { /* 장치 정보를 감춘 환경은 화면을 그리며 확인 */ }
+  const force=new URLSearchParams(location.search).get('render')==='3d';
+  if (gl && (!software || force)) import('./site.js').catch(moriDoor.moduleFailed);
+  else moriDoor.basic(software);
+</script>
+<script type="module" src="visit-controls.js"></script>
 </body>
 </html>
